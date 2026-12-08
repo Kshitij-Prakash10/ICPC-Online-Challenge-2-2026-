@@ -1,0 +1,12 @@
+# Compiled binaries
+local_scorer
+solver
+gen
+*.out
+*.exe
+*.o
+
+# Scratch / temporary test data
+scratch/
+tmp/
+.DS_Store
