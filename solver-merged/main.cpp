@@ -1517,9 +1517,9 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
     vector<vector<int>> seeds; seeds.push_back(edf);
     for (auto& o : extraSeeds) seeds.push_back(o);
     vector<int> g;
-    if (greedyConstruct(0, 0, g)) seeds.push_back(g);
-    if (greedyConstruct(1, 0, g)) seeds.push_back(g);
-    if (greedyConstruct(2, 0, g)) seeds.push_back(g);
+    if (elapsed() < TL && greedyConstruct(0, 0, g)) seeds.push_back(g);
+    if (elapsed() < TL && greedyConstruct(1, 0, g)) seeds.push_back(g);
+    if (elapsed() < TL && greedyConstruct(2, 0, g)) seeds.push_back(g);
     State cheapest; cheapest.init(edf);
     State startS; bool haveStart = false; Key startKey{-1, -1e300};
     for (auto& o : seeds) {
@@ -1574,7 +1574,9 @@ int main() {
 
     // Phase 1: feasibility front end (also exact for N <= 9)
     fb::FbResult f;
-    if (!getenv("MERGED_NOFB")) f = fb::run(PROC_START, TL);
+    // The front end stops early enough to leave the annealing constructors their own window
+    // (they found orders the front end missed in testing, and take ~0.2 s at N = 500).
+    if (!getenv("MERGED_NOFB")) f = fb::run(PROC_START, max(0.0, TL - 0.6));
     double tFb = sinceStart();
 
     // Candidate check: both independent evaluators must accept, and the budget must hold.
