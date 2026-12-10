@@ -1,0 +1,192 @@
+{
+  "suite": "smoke",
+  "timeout_s": 5,
+  "summary": {
+    "solvers": {
+      "path": {
+        "points": 106.24339025649999,
+        "valid": 6,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p95_s": 4.408471596005256,
+        "max_s": 4.408471596005256,
+        "peak_kib": 5632,
+        "family_points": {
+          "fixture": 106.24339025649999
+        }
+      },
+      "exact": {
+        "points": 106.24339025649999,
+        "valid": 6,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p95_s": 4.407125708996318,
+        "max_s": 4.407125708996318,
+        "peak_kib": 6016,
+        "family_points": {
+          "fixture": 106.24339025649999
+        }
+      }
+    },
+    "pairwise": {
+      "path minus exact": {
+        "points": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "median": 0.0
+      }
+    }
+  },
+  "trials": [
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 0.005122606991790235,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 0.0049438870046287775,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 0.004791694998857565,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 0.004849643999477848,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.00703787399106659,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "path"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.004683332997956313,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.006835223000962287,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.0053576539939967915,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.004882017005002126,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.007785932000842877,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.408471596005256,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.407125708996318,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "exact"
+    }
+  ]
+}

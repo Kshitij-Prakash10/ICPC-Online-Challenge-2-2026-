@@ -1,0 +1,99 @@
+{
+  "suite": "smoke",
+  "timeout_s": 5,
+  "summary": {
+    "solvers": {
+      "edf": {
+        "points": 66.8482317062,
+        "valid": 5,
+        "cases": 6,
+        "status": {
+          "valid-positive": 3,
+          "invalid": 1,
+          "valid-zero": 2
+        },
+        "p95_s": 0.028612391994101927,
+        "max_s": 0.028612391994101927,
+        "peak_kib": 1792,
+        "family_points": {
+          "fixture": 66.8482317062
+        }
+      }
+    },
+    "pairwise": {}
+  },
+  "trials": [
+    {
+      "status": "valid-positive",
+      "points": 11.6479031461,
+      "elapsed_s": 0.008901173991034739,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "edf"
+    },
+    {
+      "status": "invalid",
+      "points": 0.0,
+      "elapsed_s": 0.0076891240023542196,
+      "peak_kib": 1664,
+      "detail": "token-cost budget exceeded",
+      "stderr": "",
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.007814084005076438,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.009856238990323618,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.006664998989435844,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 0.028612391994101927,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "edf"
+    }
+  ]
+}

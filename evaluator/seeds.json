@@ -1,0 +1,1148 @@
+{
+  "development": [
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 101
+    },
+    {
+      "family": "cost",
+      "n": 40,
+      "seed": 102
+    },
+    {
+      "family": "cost",
+      "n": 120,
+      "seed": 103
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 104
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 1101
+    },
+    {
+      "family": "gain",
+      "n": 40,
+      "seed": 1102
+    },
+    {
+      "family": "gain",
+      "n": 120,
+      "seed": 1103
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 1104
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 2101
+    },
+    {
+      "family": "risk",
+      "n": 40,
+      "seed": 2102
+    },
+    {
+      "family": "risk",
+      "n": 120,
+      "seed": 2103
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 2104
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 3101
+    },
+    {
+      "family": "mixed",
+      "n": 40,
+      "seed": 3102
+    },
+    {
+      "family": "mixed",
+      "n": 120,
+      "seed": 3103
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 3104
+    }
+  ],
+  "holdout": [
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 86001
+    },
+    {
+      "family": "cost",
+      "n": 120,
+      "seed": 86002
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 86003
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 87001
+    },
+    {
+      "family": "gain",
+      "n": 120,
+      "seed": 87002
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 87003
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 88001
+    },
+    {
+      "family": "risk",
+      "n": 120,
+      "seed": 88002
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 88003
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 89001
+    },
+    {
+      "family": "mixed",
+      "n": 120,
+      "seed": 89002
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 89003
+    }
+  ],
+  "release": [
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321001
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321002
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321003
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321004
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321005
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321006
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321007
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321008
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321009
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321010
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321011
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321012
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321013
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321014
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321015
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321016
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321017
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321018
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321019
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321020
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321021
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321022
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321023
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321024
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321025
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321026
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321027
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321028
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321029
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321030
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321031
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321032
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321033
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321034
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321035
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321036
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321037
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321038
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321039
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321040
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321041
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321042
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321043
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321044
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321045
+    },
+    {
+      "family": "cost",
+      "n": 8,
+      "seed": 321046
+    },
+    {
+      "family": "cost",
+      "n": 30,
+      "seed": 321047
+    },
+    {
+      "family": "cost",
+      "n": 80,
+      "seed": 321048
+    },
+    {
+      "family": "cost",
+      "n": 160,
+      "seed": 321049
+    },
+    {
+      "family": "cost",
+      "n": 500,
+      "seed": 321050
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322001
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322002
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322003
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322004
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322005
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322006
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322007
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322008
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322009
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322010
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322011
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322012
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322013
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322014
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322015
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322016
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322017
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322018
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322019
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322020
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322021
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322022
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322023
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322024
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322025
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322026
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322027
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322028
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322029
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322030
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322031
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322032
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322033
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322034
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322035
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322036
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322037
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322038
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322039
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322040
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322041
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322042
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322043
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322044
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322045
+    },
+    {
+      "family": "gain",
+      "n": 8,
+      "seed": 322046
+    },
+    {
+      "family": "gain",
+      "n": 30,
+      "seed": 322047
+    },
+    {
+      "family": "gain",
+      "n": 80,
+      "seed": 322048
+    },
+    {
+      "family": "gain",
+      "n": 160,
+      "seed": 322049
+    },
+    {
+      "family": "gain",
+      "n": 500,
+      "seed": 322050
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323001
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323002
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323003
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323004
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323005
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323006
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323007
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323008
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323009
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323010
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323011
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323012
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323013
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323014
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323015
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323016
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323017
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323018
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323019
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323020
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323021
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323022
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323023
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323024
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323025
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323026
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323027
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323028
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323029
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323030
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323031
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323032
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323033
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323034
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323035
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323036
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323037
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323038
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323039
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323040
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323041
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323042
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323043
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323044
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323045
+    },
+    {
+      "family": "risk",
+      "n": 8,
+      "seed": 323046
+    },
+    {
+      "family": "risk",
+      "n": 30,
+      "seed": 323047
+    },
+    {
+      "family": "risk",
+      "n": 80,
+      "seed": 323048
+    },
+    {
+      "family": "risk",
+      "n": 160,
+      "seed": 323049
+    },
+    {
+      "family": "risk",
+      "n": 500,
+      "seed": 323050
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324001
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324002
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324003
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324004
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324005
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324006
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324007
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324008
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324009
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324010
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324011
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324012
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324013
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324014
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324015
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324016
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324017
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324018
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324019
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324020
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324021
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324022
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324023
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324024
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324025
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324026
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324027
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324028
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324029
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324030
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324031
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324032
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324033
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324034
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324035
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324036
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324037
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324038
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324039
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324040
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324041
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324042
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324043
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324044
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324045
+    },
+    {
+      "family": "mixed",
+      "n": 8,
+      "seed": 324046
+    },
+    {
+      "family": "mixed",
+      "n": 30,
+      "seed": 324047
+    },
+    {
+      "family": "mixed",
+      "n": 80,
+      "seed": 324048
+    },
+    {
+      "family": "mixed",
+      "n": 160,
+      "seed": 324049
+    },
+    {
+      "family": "mixed",
+      "n": 500,
+      "seed": 324050
+    }
+  ]
+}

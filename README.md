@@ -1,5 +1,7 @@
 # ICPC Online Challenge 2 (2026) — Problem A: openJiuwen AI Workflow Optimization
 
+The [directed-path solver](solver-path/main.cpp) and [exact-window solver](solver-exact/main.cpp) are standalone C++17 candidates. Build and compare them using the [evaluator](evaluator/README.md) and the [recorded holdout results](evaluator/agents-456-holdout.json).
+
 > **Quick Links**
 > - [Problem Statement](#1-problem-statement)
 > - [Examples & Walkthrough](#2-examples--walkthrough)

@@ -1,0 +1,173 @@
+{
+  "suite": "holdout",
+  "timeout_s": 5,
+  "summary": {
+    "solvers": {
+      "edf": {
+        "points": 371.2812489471,
+        "valid": 9,
+        "cases": 12,
+        "status": {
+          "invalid": 3,
+          "valid-positive": 9
+        },
+        "p95_s": 0.04949339599988889,
+        "max_s": 0.04949339599988889,
+        "peak_kib": 1792,
+        "family_points": {
+          "cost": 0.0,
+          "gain": 166.7208857052,
+          "risk": 131.4178916131,
+          "mixed": 73.1424716288
+        }
+      }
+    },
+    "pairwise": {}
+  },
+  "trials": [
+    {
+      "status": "invalid",
+      "points": 0.0,
+      "elapsed_s": 0.005663856005412526,
+      "peak_kib": 1664,
+      "detail": "token-cost budget exceeded",
+      "stderr": "",
+      "case": "cost-n8-s86001",
+      "family": "cost",
+      "n": 8,
+      "solver": "edf"
+    },
+    {
+      "status": "invalid",
+      "points": 0.0,
+      "elapsed_s": 0.04949339599988889,
+      "peak_kib": 1664,
+      "detail": "token-cost budget exceeded",
+      "stderr": "",
+      "case": "cost-n120-s86002",
+      "family": "cost",
+      "n": 120,
+      "solver": "edf"
+    },
+    {
+      "status": "invalid",
+      "points": 0.0,
+      "elapsed_s": 0.03281578699534293,
+      "peak_kib": 1792,
+      "detail": "token-cost budget exceeded",
+      "stderr": "",
+      "case": "cost-n500-s86003",
+      "family": "cost",
+      "n": 500,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 66.4051056826,
+      "elapsed_s": 0.007412835009745322,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n8-s87001",
+      "family": "gain",
+      "n": 8,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 60.7302904031,
+      "elapsed_s": 0.008581429996411316,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n120-s87002",
+      "family": "gain",
+      "n": 120,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 39.5854896195,
+      "elapsed_s": 0.03522678300214466,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n500-s87003",
+      "family": "gain",
+      "n": 500,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 55.5341757121,
+      "elapsed_s": 0.005128685996169224,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n8-s88001",
+      "family": "risk",
+      "n": 8,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 45.6044266843,
+      "elapsed_s": 0.009229912990122102,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n120-s88002",
+      "family": "risk",
+      "n": 120,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 30.2792892167,
+      "elapsed_s": 0.03229414200177416,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n500-s88003",
+      "family": "risk",
+      "n": 500,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.2833878391,
+      "elapsed_s": 0.0069805980019737035,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n8-s89001",
+      "family": "mixed",
+      "n": 8,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 22.5857556981,
+      "elapsed_s": 0.0086719289975008,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n120-s89002",
+      "family": "mixed",
+      "n": 120,
+      "solver": "edf"
+    },
+    {
+      "status": "valid-positive",
+      "points": 15.2733280916,
+      "elapsed_s": 0.032418864997453056,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n500-s89003",
+      "family": "mixed",
+      "n": 500,
+      "solver": "edf"
+    }
+  ]
+}
