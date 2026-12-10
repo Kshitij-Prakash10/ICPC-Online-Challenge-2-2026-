@@ -1,0 +1,513 @@
+{
+  "suite": "holdout",
+  "timeout_s": 5,
+  "summary": {
+    "solvers": {
+      "merged": {
+        "points": 541.0988351967,
+        "valid": 12,
+        "cases": 12,
+        "status": {
+          "valid-positive": 12
+        },
+        "p95_s": 4.413102938000009,
+        "max_s": 4.413102938000009,
+        "peak_kib": 16372,
+        "family_points": {
+          "cost": 51.2507170651,
+          "gain": 235.661658608,
+          "risk": 155.2782176294,
+          "mixed": 98.9082418942
+        }
+      },
+      "path": {
+        "points": 539.2099576851,
+        "valid": 12,
+        "cases": 12,
+        "status": {
+          "valid-positive": 12
+        },
+        "p95_s": 4.407303361999993,
+        "max_s": 4.407303361999993,
+        "peak_kib": 8072,
+        "family_points": {
+          "cost": 51.115816902,
+          "gain": 235.50315795449998,
+          "risk": 154.9763111547,
+          "mixed": 97.6146716739
+        }
+      },
+      "exact": {
+        "points": 535.7956781499,
+        "valid": 12,
+        "cases": 12,
+        "status": {
+          "valid-positive": 12
+        },
+        "p95_s": 4.409747025999991,
+        "max_s": 4.409747025999991,
+        "peak_kib": 8092,
+        "family_points": {
+          "cost": 51.2157660207,
+          "gain": 233.99662850839997,
+          "risk": 153.8615820934,
+          "mixed": 96.7217015274
+        }
+      }
+    },
+    "pairwise": {
+      "merged minus path": {
+        "points": 1.8888775115999952,
+        "wins": 7,
+        "losses": 1,
+        "median": 0.02943663039999933
+      },
+      "merged minus exact": {
+        "points": 5.303157046800006,
+        "wins": 8,
+        "losses": 0,
+        "median": 0.12293221005000099
+      },
+      "path minus exact": {
+        "points": 3.414279535200011,
+        "wins": 5,
+        "losses": 3,
+        "median": 0.0
+      }
+    }
+  },
+  "trials": [
+    {
+      "status": "valid-positive",
+      "points": 20.7995028028,
+      "elapsed_s": 0.005101488000008203,
+      "peak_kib": 4480,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n8-s86001",
+      "family": "cost",
+      "n": 8,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 20.7995028028,
+      "elapsed_s": 0.00721038300000032,
+      "peak_kib": 4004,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n8-s86001",
+      "family": "cost",
+      "n": 8,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 20.7995028028,
+      "elapsed_s": 0.005414290000004485,
+      "peak_kib": 3704,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n8-s86001",
+      "family": "cost",
+      "n": 8,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.2891691301,
+      "elapsed_s": 4.407397617000015,
+      "peak_kib": 4736,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n120-s86002",
+      "family": "cost",
+      "n": 120,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.2775386877,
+      "elapsed_s": 2.547607477000014,
+      "peak_kib": 4492,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n120-s86002",
+      "family": "cost",
+      "n": 120,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.2849890742,
+      "elapsed_s": 4.40468821799999,
+      "peak_kib": 4460,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n120-s86002",
+      "family": "cost",
+      "n": 120,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.1620451322,
+      "elapsed_s": 4.408059309999999,
+      "peak_kib": 16372,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n500-s86003",
+      "family": "cost",
+      "n": 500,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.0387754115,
+      "elapsed_s": 4.407303361999993,
+      "peak_kib": 8072,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n500-s86003",
+      "family": "cost",
+      "n": 500,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.1312741437,
+      "elapsed_s": 4.407634289000015,
+      "peak_kib": 8092,
+      "detail": "",
+      "stderr": "",
+      "case": "cost-n500-s86003",
+      "family": "cost",
+      "n": 500,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 92.1929810569,
+      "elapsed_s": 0.009624685999995108,
+      "peak_kib": 4428,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n8-s87001",
+      "family": "gain",
+      "n": 8,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 92.1929810569,
+      "elapsed_s": 0.007706643000005897,
+      "peak_kib": 4196,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n8-s87001",
+      "family": "gain",
+      "n": 8,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 92.1929810569,
+      "elapsed_s": 0.0052755670000124155,
+      "peak_kib": 4032,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n8-s87001",
+      "family": "gain",
+      "n": 8,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 85.4004863166,
+      "elapsed_s": 4.406163363000019,
+      "peak_kib": 4728,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n120-s87002",
+      "family": "gain",
+      "n": 120,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 85.6257414705,
+      "elapsed_s": 4.406904746999999,
+      "peak_kib": 4420,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n120-s87002",
+      "family": "gain",
+      "n": 120,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 84.813734611,
+      "elapsed_s": 4.406185773000004,
+      "peak_kib": 4484,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n120-s87002",
+      "family": "gain",
+      "n": 120,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 58.0681912345,
+      "elapsed_s": 4.409689856999989,
+      "peak_kib": 16028,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n500-s87003",
+      "family": "gain",
+      "n": 500,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.6844354271,
+      "elapsed_s": 4.405789531999972,
+      "peak_kib": 7944,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n500-s87003",
+      "family": "gain",
+      "n": 500,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 56.9899128405,
+      "elapsed_s": 4.409747025999991,
+      "peak_kib": 8028,
+      "detail": "",
+      "stderr": "",
+      "case": "gain-n500-s87003",
+      "family": "gain",
+      "n": 500,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 55.6318548399,
+      "elapsed_s": 0.007388074999994387,
+      "peak_kib": 4476,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n8-s88001",
+      "family": "risk",
+      "n": 8,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 55.6318548399,
+      "elapsed_s": 0.009617972000000918,
+      "peak_kib": 4196,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n8-s88001",
+      "family": "risk",
+      "n": 8,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 55.6318548399,
+      "elapsed_s": 0.005569541999989269,
+      "peak_kib": 3908,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n8-s88001",
+      "family": "risk",
+      "n": 8,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.7619884836,
+      "elapsed_s": 4.406387730999995,
+      "peak_kib": 4772,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n120-s88002",
+      "family": "risk",
+      "n": 120,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.7147456652,
+      "elapsed_s": 4.405946699000026,
+      "peak_kib": 4492,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n120-s88002",
+      "family": "risk",
+      "n": 120,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.4689770475,
+      "elapsed_s": 4.4075499740000055,
+      "peak_kib": 4516,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n120-s88002",
+      "family": "risk",
+      "n": 120,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 48.8843743059,
+      "elapsed_s": 4.413102938000009,
+      "peak_kib": 16200,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n500-s88003",
+      "family": "risk",
+      "n": 500,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 48.6297106496,
+      "elapsed_s": 4.405808011000033,
+      "peak_kib": 8068,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n500-s88003",
+      "family": "risk",
+      "n": 500,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 47.760750206,
+      "elapsed_s": 4.407549711999991,
+      "peak_kib": 8092,
+      "detail": "",
+      "stderr": "",
+      "case": "risk-n500-s88003",
+      "family": "risk",
+      "n": 500,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.2833878391,
+      "elapsed_s": 0.007740341999976863,
+      "peak_kib": 4492,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n8-s89001",
+      "family": "mixed",
+      "n": 8,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.2833878391,
+      "elapsed_s": 0.008081146999984412,
+      "peak_kib": 4124,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n8-s89001",
+      "family": "mixed",
+      "n": 8,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.2833878391,
+      "elapsed_s": 0.005625819000044885,
+      "peak_kib": 4012,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n8-s89001",
+      "family": "mixed",
+      "n": 8,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 32.2727321232,
+      "elapsed_s": 4.40650920500002,
+      "peak_kib": 4780,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n120-s89002",
+      "family": "mixed",
+      "n": 120,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 32.0477885217,
+      "elapsed_s": 2.867874649999976,
+      "peak_kib": 4492,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n120-s89002",
+      "family": "mixed",
+      "n": 120,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 32.0576386916,
+      "elapsed_s": 4.4071797949999905,
+      "peak_kib": 4360,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n120-s89002",
+      "family": "mixed",
+      "n": 120,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 31.3521219319,
+      "elapsed_s": 4.408109577999994,
+      "peak_kib": 16140,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n500-s89003",
+      "family": "mixed",
+      "n": 500,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 30.2834953131,
+      "elapsed_s": 4.407024875000047,
+      "peak_kib": 8072,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n500-s89003",
+      "family": "mixed",
+      "n": 500,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 29.3806749967,
+      "elapsed_s": 4.407099908000021,
+      "peak_kib": 8092,
+      "detail": "",
+      "stderr": "",
+      "case": "mixed-n500-s89003",
+      "family": "mixed",
+      "n": 500,
+      "solver": "exact"
+    }
+  ]
+}
