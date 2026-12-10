@@ -85,6 +85,16 @@ def main():
         if not ok:
             fails.append(f"sample{i}")
 
+    import glob
+    for inst in sorted(glob.glob(os.path.join(HERE, "tests", "edge_*.in"))):
+        for env in ({"SB_TIME": "0.3"}, {"SB_TIME": "0.3", "SB_NOEXACT": "1"}):
+            outp = os.path.join(W, os.path.basename(inst) + ".out")
+            run(a.bin, inst, env, outp)
+            v, p, _ = score(a.scorer, inst, outp)
+            print(f"{os.path.basename(inst)} {'noexact' if 'SB_NOEXACT' in env else 'default'}: valid={v} points={p:.10f}")
+            if not v:
+                fails.append(os.path.basename(inst))
+
     # B. selftest
     print("== B. selftest (exhaustive EDF / bound / filter checks)")
     seeds = range(1, 4 if a.quick else 13)

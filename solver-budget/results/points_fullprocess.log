@@ -1,0 +1,88 @@
+cost_n50_s1                  full    valid=1 pts=  15.9952 ff= 0.0008 src=greedy                 wall= 4.403 
+cost_n50_s1                  edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+cost_n50_s2                  full    valid=1 pts=  15.8721 ff= 0.0010 src=greedy                 wall= 4.403 
+cost_n50_s2                  edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+cost_n200_s1                 full    valid=1 pts=  14.9063 ff= 0.0037 src=greedy                 wall= 4.403 
+cost_n200_s1                 edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+cost_n200_s2                 full    valid=1 pts=   5.5833 ff= 0.0048 src=greedy                 wall= 4.403 
+cost_n200_s2                 edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+cost_n500_s1                 full    valid=1 pts=  14.0023 ff= 0.0184 src=greedy                 wall= 4.403 
+cost_n500_s1                 edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.019 token-cost budget exceeded
+cost_n500_s2                 full    valid=1 pts=  14.5613 ff= 0.0159 src=edf-smith              wall= 4.403 
+cost_n500_s2                 edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.018 token-cost budget exceeded
+unlock_n50_s1                full    valid=1 pts=  20.6300 ff= 0.0008 src=greedy                 wall= 4.403 
+unlock_n50_s1                edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+unlock_n50_s2                full    valid=1 pts=  16.1343 ff= 0.0018 src=repair                 wall= 4.403 
+unlock_n50_s2                edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+unlock_n200_s1               full    valid=1 pts=  17.1051 ff= 0.0110 src=repair                 wall= 4.403 
+unlock_n200_s1               edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+unlock_n200_s2               full    valid=1 pts=  12.8001 ff= 0.0027 src=edf                    wall= 4.403 
+unlock_n200_s2               edf     valid=1 pts=  12.8001 ff= 0.0030 src=edf                    wall= 4.403 
+unlock_n500_s1               full    valid=1 pts=   6.1724 ff= 0.0494 src=repair                 wall= 4.403 
+unlock_n500_s1               edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.018 token-cost budget exceeded
+unlock_n500_s2               full    valid=1 pts=  12.2993 ff= 0.0175 src=greedy                 wall= 4.404 
+unlock_n500_s2               edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.019 token-cost budget exceeded
+mixed_n50_s1                 full    valid=1 pts=  25.4328 ff= 0.0010 src=greedy                 wall= 4.403 
+mixed_n50_s1                 edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+mixed_n50_s2                 full    valid=1 pts=  27.5826 ff= 0.0009 src=edf-smith              wall= 4.403 
+mixed_n50_s2                 edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+mixed_n200_s1                full    valid=1 pts=  25.3029 ff= 0.0061 src=greedy                 wall= 4.403 
+mixed_n200_s1                edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.006 token-cost budget exceeded
+mixed_n200_s2                full    valid=1 pts=  25.2190 ff= 0.0038 src=edf                    wall= 4.403 
+mixed_n200_s2                edf     valid=1 pts=  25.2190 ff= 0.0036 src=edf                    wall= 4.403 
+mixed_n500_s1                full    valid=1 pts=  16.0439 ff= 0.0171 src=edf-smith              wall= 4.403 
+mixed_n500_s1                edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.021 token-cost budget exceeded
+mixed_n500_s2                full    valid=1 pts=  23.3863 ff= 0.0188 src=edf                    wall= 4.403 
+mixed_n500_s2                edf     valid=1 pts=  23.3863 ff= 0.0143 src=edf                    wall= 4.403 
+collab_n50_s1                full    valid=1 pts=  73.4808 ff= 0.0008 src=smith                  wall= 4.403 
+collab_n50_s1                edf     valid=1 pts=  73.1764 ff= 0.0007 src=smith                  wall= 4.403 
+collab_n50_s2                full    valid=1 pts=  64.3893 ff= 0.0007 src=edf                    wall= 4.402 
+collab_n50_s2                edf     valid=1 pts=  64.3893 ff= 0.0007 src=edf                    wall= 4.402 
+collab_n200_s1               full    valid=1 pts=  64.5441 ff= 0.0026 src=edf                    wall= 4.403 
+collab_n200_s1               edf     valid=1 pts=  64.3751 ff= 0.0024 src=edf                    wall= 4.403 
+collab_n200_s2               full    valid=1 pts=  43.3032 ff= 0.0024 src=edf                    wall= 4.403 
+collab_n200_s2               edf     valid=1 pts=  43.3032 ff= 0.0024 src=edf                    wall= 4.402 
+collab_n500_s1               full    valid=1 pts=  38.9280 ff= 0.0145 src=edf                    wall= 4.404 
+collab_n500_s1               edf     valid=1 pts=  38.9280 ff= 0.0135 src=edf                    wall= 4.403 
+collab_n500_s2               full    valid=1 pts=  58.6229 ff= 0.0138 src=edf                    wall= 4.403 
+collab_n500_s2               edf     valid=1 pts=  58.7684 ff= 0.0213 src=edf                    wall= 4.403 
+risk_n50_s1                  full    valid=1 pts=   0.6201 ff= 0.0007 src=edf                    wall= 4.402 
+risk_n50_s1                  edf     valid=1 pts=   0.6201 ff= 0.0008 src=edf                    wall= 4.402 
+risk_n50_s2                  full    valid=1 pts=   1.1624 ff= 0.0007 src=edf                    wall= 4.402 
+risk_n50_s2                  edf     valid=1 pts=   1.1714 ff= 0.0007 src=edf                    wall= 4.403 
+risk_n200_s1                 full    valid=1 pts=  16.8616 ff= 0.0024 src=edf                    wall= 4.402 
+risk_n200_s1                 edf     valid=1 pts=  16.8616 ff= 0.0023 src=edf                    wall= 4.403 
+risk_n200_s2                 full    valid=1 pts=   0.7187 ff= 0.0034 src=edf                    wall= 4.403 
+risk_n200_s2                 edf     valid=1 pts=   0.7187 ff= 0.0027 src=edf                    wall= 4.403 
+risk_n500_s1                 full    valid=1 pts=  27.0682 ff= 0.0143 src=edf                    wall= 4.403 
+risk_n500_s1                 edf     valid=1 pts=  26.9780 ff= 0.0137 src=edf                    wall= 4.403 
+risk_n500_s2                 full    valid=1 pts=   0.6367 ff= 0.0177 src=edf                    wall= 4.404 
+risk_n500_s2                 edf     valid=1 pts=   0.6352 ff= 0.0134 src=edf                    wall= 4.403 
+costhard_n50_s1              full    valid=1 pts=  18.4560 ff= 0.0009 src=greedy                 wall= 4.403 
+costhard_n50_s1              edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+costhard_n50_s2              full    valid=1 pts=  14.2079 ff= 0.0008 src=smith                  wall= 4.403 
+costhard_n50_s2              edf     valid=1 pts=  14.2079 ff= 0.0007 src=smith                  wall= 4.402 
+costhard_n200_s1             full    valid=1 pts=   5.7676 ff= 0.0039 src=greedy                 wall= 4.403 
+costhard_n200_s1             edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+costhard_n200_s2             full    valid=1 pts=  15.2070 ff= 0.0040 src=greedy                 wall= 4.403 
+costhard_n200_s2             edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.007 token-cost budget exceeded
+costhard_n500_s1             full    valid=1 pts=  13.1613 ff= 0.0330 src=repair                 wall= 4.404 
+costhard_n500_s1             edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.019 token-cost budget exceeded
+costhard_n500_s2             full    valid=1 pts=  13.9028 ff= 0.0193 src=greedy                 wall= 4.403 
+costhard_n500_s2             edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.023 token-cost budget exceeded
+
+SUMMARY (timing on a shared 4-CPU machine, runs strictly sequential)
+mode=full    cases=36 valid=36 points=780.068 ff_median=0.0037 ff_p95=0.0330 ff_max=0.0494 wall_max=4.404 rss_max_kb=15856
+    cost    valid 6/6 points 80.921
+    unlock  valid 6/6 points 85.141
+    mixed   valid 6/6 points 142.967
+    collab  valid 6/6 points 343.268
+    risk    valid 6/6 points 47.068
+    costhard valid 6/6 points 80.703
+mode=edf     cases=36 valid=16 points=465.539 ff_median=0.0026 ff_p95=0.0213 ff_max=0.0213 wall_max=4.403 rss_max_kb=15856
+    cost    valid 0/6 points 0.000
+    unlock  valid 1/6 points 12.800
+    mixed   valid 2/6 points 48.605
+    collab  valid 6/6 points 342.940
+    risk    valid 6/6 points 46.985
+    costhard valid 1/6 points 14.208

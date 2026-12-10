@@ -1,0 +1,43 @@
+costhard_n100_s1_ut          full    valid=1 pts=  14.0454 ff= 0.0018 src=greedy                 wall= 0.010 
+costhard_n100_s2_ut          full    valid=1 pts=  14.0479 ff= 0.0040 src=repair                 wall= 0.008 
+costhard_n100_s3_ut          full    valid=1 pts=  14.2202 ff= 0.0032 src=repair                 wall= 0.007 
+costhard_n200_s1_ut          full    valid=1 pts=   3.3969 ff= 0.8463 src=repair                 wall= 0.849 
+costhard_n200_s2_ut          full    valid=1 pts=  12.9399 ff= 0.0078 src=repair                 wall= 0.018 
+costhard_n200_s3_ut          full    valid=1 pts=  13.2020 ff= 0.0149 src=repair                 wall= 0.021 
+costhard_n500_s1_ut          full    valid=1 pts=  11.6186 ff= 0.0354 src=repair                 wall= 0.559 
+costhard_n500_s2_ut          full    valid=1 pts=  11.6727 ff= 0.0454 src=repair                 wall= 0.062 
+costhard_n500_s3_ut          full    valid=1 pts=  11.3076 ff= 0.0580 src=repair                 wall= 0.836 
+mixedhard_n100_s1_ut         full    valid=1 pts=  20.4753 ff= 0.0030 src=repair                 wall= 0.009 
+mixedhard_n100_s2_ut         full    valid=1 pts=  18.6290 ff= 0.0010 src=smith                  wall= 0.004 
+mixedhard_n100_s3_ut         full    valid=1 pts=  24.7635 ff= 0.0011 src=greedy                 wall= 0.007 
+mixedhard_n200_s1_ut         full    valid=1 pts=  20.6674 ff= 0.0126 src=repair                 wall= 0.026 
+mixedhard_n200_s2_ut         full    valid=1 pts=  22.6342 ff= 0.0137 src=repair                 wall= 0.019 
+mixedhard_n200_s3_ut         full    valid=1 pts=  24.9993 ff= 0.0024 src=edf                    wall= 0.006 
+mixedhard_n500_s1_ut         full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+mixedhard_n500_s2_ut         full    valid=1 pts=  19.4289 ff= 0.0271 src=repair                 wall= 1.415 
+mixedhard_n500_s3_ut         full    valid=1 pts=  14.1572 ff= 0.0548 src=repair                 wall= 0.859 
+unlock_n100_s1_ut            full    valid=1 pts=  13.9125 ff= 4.1382 src=repair                 wall= 4.142 
+unlock_n100_s2_ut            full    valid=1 pts=  14.6099 ff= 0.0052 src=repair                 wall= 0.010 
+unlock_n100_s3_ut            full    valid=1 pts=  14.5435 ff= 0.0104 src=repair                 wall= 0.014 
+unlock_n200_s1_ut            full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlock_n200_s2_ut            full    valid=1 pts=  12.8001 ff= 0.0026 src=edf                    wall= 0.010 
+unlock_n200_s3_ut            full    valid=1 pts=  13.3900 ff= 0.0048 src=repair                 wall= 0.012 
+unlock_n500_s1_ut            full    valid=1 pts=   2.9202 ff= 3.1264 src=repair                 wall= 3.129 
+unlock_n500_s2_ut            full    valid=1 pts=  11.2424 ff= 0.0208 src=repair                 wall= 0.029 
+unlock_n500_s3_ut            full    valid=1 pts=  11.3004 ff= 0.5986 src=repair                 wall= 0.602 
+unlockhard_n100_s1_ut        full    valid=1 pts=  13.9063 ff= 0.0021 src=repair                 wall= 0.007 
+unlockhard_n100_s2_ut        full    valid=1 pts=  13.6641 ff= 0.0022 src=repair                 wall= 0.008 
+unlockhard_n100_s3_ut        full    valid=1 pts=  13.5519 ff= 0.0067 src=repair                 wall= 0.009 
+unlockhard_n200_s1_ut        full    valid=1 pts=  13.4152 ff= 0.0041 src=repair                 wall= 0.008 
+unlockhard_n200_s2_ut        full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n200_s3_ut        full    valid=1 pts=  13.4137 ff= 0.0055 src=repair                 wall= 0.015 
+unlockhard_n500_s1_ut        full    valid=1 pts=  11.1870 ff= 0.7352 src=repair                 wall= 0.750 
+unlockhard_n500_s2_ut        full    valid=1 pts=  11.5677 ff= 0.0550 src=repair                 wall= 0.151 
+unlockhard_n500_s3_ut        full    valid=1 pts=  11.7098 ff= 0.0253 src=repair                 wall= 0.044 
+
+SUMMARY (timing on a shared 4-CPU machine, runs strictly sequential)
+mode=full    cases=36 valid=33 points=469.341 ff_median=0.0104 ff_p95=3.1264 ff_max=4.1382 wall_max=4.403 rss_max_kb=20444
+    costhard valid 9/9 points 106.451
+    mixedhard valid 8/9 points 165.755
+    unlock  valid 8/9 points 94.719
+    unlockhard valid 8/9 points 102.416

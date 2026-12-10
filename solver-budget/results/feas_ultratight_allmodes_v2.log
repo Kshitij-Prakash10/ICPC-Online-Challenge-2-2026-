@@ -1,0 +1,207 @@
+costhard_n100_s1_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+costhard_n100_s1_ut          greedy  valid=1 pts=  14.0454 ff= 0.0015 src=greedy                 wall= 0.005 
+costhard_n100_s1_ut          beam    valid=1 pts=  14.0454 ff= 0.0012 src=greedy                 wall= 0.004 
+costhard_n100_s1_ut          repair  valid=1 pts=  14.0454 ff= 0.0013 src=greedy                 wall= 0.012 
+costhard_n100_s1_ut          full    valid=1 pts=  14.0454 ff= 0.0028 src=greedy                 wall= 0.011 
+costhard_n100_s2_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+costhard_n100_s2_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+costhard_n100_s2_ut          beam    valid=1 pts=  14.0044 ff= 0.0046 src=beam-edf-completion    wall= 0.007 
+costhard_n100_s2_ut          repair  valid=1 pts=  14.0479 ff= 0.0032 src=repair                 wall= 0.006 
+costhard_n100_s2_ut          full    valid=1 pts=  14.0479 ff= 0.0033 src=repair                 wall= 0.007 
+costhard_n100_s3_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+costhard_n100_s3_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+costhard_n100_s3_ut          beam    valid=1 pts=  14.2311 ff= 0.0042 src=beam-edf-completion    wall= 0.008 
+costhard_n100_s3_ut          repair  valid=1 pts=  14.2202 ff= 0.0025 src=repair                 wall= 0.005 
+costhard_n100_s3_ut          full    valid=1 pts=  14.2202 ff= 0.0025 src=repair                 wall= 0.006 
+costhard_n200_s1_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+costhard_n200_s1_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.405 token-cost budget exceeded
+costhard_n200_s1_ut          beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 3.254 token-cost budget exceeded
+costhard_n200_s1_ut          repair  valid=1 pts=   3.3969 ff= 1.8018 src=repair                 wall= 1.805 
+costhard_n200_s1_ut          full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+costhard_n200_s2_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.006 token-cost budget exceeded
+costhard_n200_s2_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+costhard_n200_s2_ut          beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 3.778 token-cost budget exceeded
+costhard_n200_s2_ut          repair  valid=1 pts=  12.9399 ff= 0.0102 src=repair                 wall= 0.021 
+costhard_n200_s2_ut          full    valid=1 pts=  12.9399 ff= 0.0079 src=repair                 wall= 0.017 
+costhard_n200_s3_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.006 token-cost budget exceeded
+costhard_n200_s3_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.406 token-cost budget exceeded
+costhard_n200_s3_ut          beam    valid=1 pts=  13.1558 ff= 0.0305 src=beam                   wall= 0.035 
+costhard_n200_s3_ut          repair  valid=1 pts=  13.2020 ff= 0.0186 src=repair                 wall= 0.026 
+costhard_n200_s3_ut          full    valid=1 pts=  13.2020 ff= 0.0184 src=repair                 wall= 0.026 
+costhard_n500_s1_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.025 token-cost budget exceeded
+costhard_n500_s1_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.408 token-cost budget exceeded
+costhard_n500_s1_ut          beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.352 token-cost budget exceeded
+costhard_n500_s1_ut          repair  valid=1 pts=  11.6186 ff= 0.0336 src=repair                 wall= 0.526 
+costhard_n500_s1_ut          full    valid=1 pts=  11.6186 ff= 0.0364 src=repair                 wall= 0.563 
+costhard_n500_s2_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.019 token-cost budget exceeded
+costhard_n500_s2_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+costhard_n500_s2_ut          beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.767 token-cost budget exceeded
+costhard_n500_s2_ut          repair  valid=1 pts=  11.6727 ff= 0.0402 src=repair                 wall= 0.054 
+costhard_n500_s2_ut          full    valid=1 pts=  11.6727 ff= 0.0410 src=repair                 wall= 0.055 
+costhard_n500_s3_ut          edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.018 token-cost budget exceeded
+costhard_n500_s3_ut          greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.413 token-cost budget exceeded
+costhard_n500_s3_ut          beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.427 token-cost budget exceeded
+costhard_n500_s3_ut          repair  valid=1 pts=  11.3076 ff= 0.0549 src=repair                 wall= 0.778 
+costhard_n500_s3_ut          full    valid=1 pts=  11.3076 ff= 0.0560 src=repair                 wall= 0.785 
+mixedhard_n100_s1_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+mixedhard_n100_s1_ut         greedy  valid=1 pts=  20.4753 ff= 0.0735 src=greedy-noise           wall= 0.077 
+mixedhard_n100_s1_ut         beam    valid=1 pts=  20.7373 ff= 0.0027 src=beam                   wall= 0.005 
+mixedhard_n100_s1_ut         repair  valid=1 pts=  20.4753 ff= 0.0035 src=repair                 wall= 0.010 
+mixedhard_n100_s1_ut         full    valid=1 pts=  20.4753 ff= 0.0028 src=repair                 wall= 0.010 
+mixedhard_n100_s2_ut         edf     valid=1 pts=  18.6290 ff= 0.0010 src=smith                  wall= 0.003 
+mixedhard_n100_s2_ut         greedy  valid=1 pts=  18.6290 ff= 0.0009 src=smith                  wall= 0.005 
+mixedhard_n100_s2_ut         beam    valid=1 pts=  18.6290 ff= 0.0009 src=smith                  wall= 0.004 
+mixedhard_n100_s2_ut         repair  valid=1 pts=  18.6290 ff= 0.0009 src=smith                  wall= 0.004 
+mixedhard_n100_s2_ut         full    valid=1 pts=  18.6290 ff= 0.0009 src=smith                  wall= 0.004 
+mixedhard_n100_s3_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.020 token-cost budget exceeded
+mixedhard_n100_s3_ut         greedy  valid=1 pts=  24.7635 ff= 0.0016 src=greedy                 wall= 0.004 
+mixedhard_n100_s3_ut         beam    valid=1 pts=  24.7635 ff= 0.0017 src=greedy                 wall= 0.004 
+mixedhard_n100_s3_ut         repair  valid=1 pts=  24.7635 ff= 0.0016 src=greedy                 wall= 0.010 
+mixedhard_n100_s3_ut         full    valid=1 pts=  24.7635 ff= 0.0014 src=greedy                 wall= 0.008 
+mixedhard_n200_s1_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+mixedhard_n200_s1_ut         greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+mixedhard_n200_s1_ut         beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.164 token-cost budget exceeded
+mixedhard_n200_s1_ut         repair  valid=1 pts=  20.6674 ff= 0.0156 src=repair                 wall= 0.035 
+mixedhard_n200_s1_ut         full    valid=1 pts=  20.6674 ff= 0.0154 src=repair                 wall= 0.036 
+mixedhard_n200_s2_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.007 token-cost budget exceeded
+mixedhard_n200_s2_ut         greedy  valid=1 pts=  22.1420 ff= 0.0202 src=greedy-noise           wall= 0.023 
+mixedhard_n200_s2_ut         beam    valid=1 pts=  21.9434 ff= 0.0240 src=beam                   wall= 0.027 
+mixedhard_n200_s2_ut         repair  valid=1 pts=  22.6342 ff= 0.0177 src=repair                 wall= 0.025 
+mixedhard_n200_s2_ut         full    valid=1 pts=  22.6342 ff= 0.0178 src=repair                 wall= 0.024 
+mixedhard_n200_s3_ut         edf     valid=1 pts=  24.9993 ff= 0.0034 src=edf                    wall= 0.007 
+mixedhard_n200_s3_ut         greedy  valid=1 pts=  24.9993 ff= 0.0023 src=edf                    wall= 0.005 
+mixedhard_n200_s3_ut         beam    valid=1 pts=  24.9993 ff= 0.0030 src=edf                    wall= 0.006 
+mixedhard_n200_s3_ut         repair  valid=1 pts=  24.9993 ff= 0.0023 src=edf                    wall= 0.005 
+mixedhard_n200_s3_ut         full    valid=1 pts=  24.9993 ff= 0.0024 src=edf                    wall= 0.007 
+mixedhard_n500_s1_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.020 token-cost budget exceeded
+mixedhard_n500_s1_ut         greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+mixedhard_n500_s1_ut         beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+mixedhard_n500_s1_ut         repair  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+mixedhard_n500_s1_ut         full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+mixedhard_n500_s2_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.017 token-cost budget exceeded
+mixedhard_n500_s2_ut         greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.406 token-cost budget exceeded
+mixedhard_n500_s2_ut         beam    valid=1 pts=  19.2651 ff= 0.0720 src=beam-edf-completion    wall= 0.075 
+mixedhard_n500_s2_ut         repair  valid=1 pts=  19.4289 ff= 0.0284 src=repair                 wall= 1.200 
+mixedhard_n500_s2_ut         full    valid=1 pts=  19.4289 ff= 0.0285 src=repair                 wall= 1.216 
+mixedhard_n500_s3_ut         edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.018 token-cost budget exceeded
+mixedhard_n500_s3_ut         greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.407 token-cost budget exceeded
+mixedhard_n500_s3_ut         beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.452 token-cost budget exceeded
+mixedhard_n500_s3_ut         repair  valid=1 pts=  14.1572 ff= 0.0466 src=repair                 wall= 0.827 
+mixedhard_n500_s3_ut         full    valid=1 pts=  14.1572 ff= 0.0542 src=repair                 wall= 0.834 
+unlock_n100_s1_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+unlock_n100_s1_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlock_n100_s1_ut            beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 1.462 token-cost budget exceeded
+unlock_n100_s1_ut            repair  valid=1 pts=  13.8980 ff= 2.1745 src=repair                 wall= 2.177 
+unlock_n100_s1_ut            full    valid=1 pts=  13.9336 ff= 2.6853 src=repair                 wall= 2.689 
+unlock_n100_s2_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+unlock_n100_s2_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.402 token-cost budget exceeded
+unlock_n100_s2_ut            beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.052 token-cost budget exceeded
+unlock_n100_s2_ut            repair  valid=1 pts=  14.6099 ff= 0.0057 src=repair                 wall= 0.011 
+unlock_n100_s2_ut            full    valid=1 pts=  14.6099 ff= 0.0058 src=repair                 wall= 0.011 
+unlock_n100_s3_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+unlock_n100_s3_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.402 token-cost budget exceeded
+unlock_n100_s3_ut            beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+unlock_n100_s3_ut            repair  valid=1 pts=  14.5435 ff= 0.0096 src=repair                 wall= 0.013 
+unlock_n100_s3_ut            full    valid=1 pts=  14.5435 ff= 0.0095 src=repair                 wall= 0.013 
+unlock_n200_s1_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+unlock_n200_s1_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlock_n200_s1_ut            beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 2.842 token-cost budget exceeded
+unlock_n200_s1_ut            repair  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlock_n200_s1_ut            full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+unlock_n200_s2_ut            edf     valid=1 pts=  12.8001 ff= 0.0026 src=edf                    wall= 0.005 
+unlock_n200_s2_ut            greedy  valid=1 pts=  12.8001 ff= 0.0034 src=edf                    wall= 0.007 
+unlock_n200_s2_ut            beam    valid=1 pts=  12.8001 ff= 0.0030 src=edf                    wall= 0.006 
+unlock_n200_s2_ut            repair  valid=1 pts=  12.8001 ff= 0.0027 src=edf                    wall= 0.011 
+unlock_n200_s2_ut            full    valid=1 pts=  12.8001 ff= 0.0034 src=edf                    wall= 0.013 
+unlock_n200_s3_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.007 token-cost budget exceeded
+unlock_n200_s3_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlock_n200_s3_ut            beam    valid=1 pts=  13.4151 ff= 0.0104 src=beam                   wall= 0.013 
+unlock_n200_s3_ut            repair  valid=1 pts=  13.3900 ff= 0.0051 src=repair                 wall= 0.012 
+unlock_n200_s3_ut            full    valid=1 pts=  13.3900 ff= 0.0050 src=repair                 wall= 0.013 
+unlock_n500_s1_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.022 token-cost budget exceeded
+unlock_n500_s1_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.405 token-cost budget exceeded
+unlock_n500_s1_ut            beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.173 token-cost budget exceeded
+unlock_n500_s1_ut            repair  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.437 token-cost budget exceeded
+unlock_n500_s1_ut            full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlock_n500_s2_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.017 token-cost budget exceeded
+unlock_n500_s2_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+unlock_n500_s2_ut            beam    valid=1 pts=  11.2357 ff= 0.0524 src=beam-edf-completion    wall= 0.056 
+unlock_n500_s2_ut            repair  valid=1 pts=  11.2424 ff= 0.0273 src=repair                 wall= 0.036 
+unlock_n500_s2_ut            full    valid=1 pts=  11.2424 ff= 0.0288 src=repair                 wall= 0.040 
+unlock_n500_s3_ut            edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.020 token-cost budget exceeded
+unlock_n500_s3_ut            greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+unlock_n500_s3_ut            beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 3.944 token-cost budget exceeded
+unlock_n500_s3_ut            repair  valid=1 pts=  11.3004 ff= 0.6941 src=repair                 wall= 0.698 
+unlock_n500_s3_ut            full    valid=1 pts=  11.3004 ff= 0.6291 src=repair                 wall= 0.633 
+unlockhard_n100_s1_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+unlockhard_n100_s1_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n100_s1_ut        beam    valid=1 pts=  13.8736 ff= 0.0045 src=beam-edf-completion    wall= 0.007 
+unlockhard_n100_s1_ut        repair  valid=1 pts=  13.9063 ff= 0.0024 src=repair                 wall= 0.010 
+unlockhard_n100_s1_ut        full    valid=1 pts=  13.9063 ff= 0.0029 src=repair                 wall= 0.009 
+unlockhard_n100_s2_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.004 token-cost budget exceeded
+unlockhard_n100_s2_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.402 token-cost budget exceeded
+unlockhard_n100_s2_ut        beam    valid=1 pts=  13.6641 ff= 0.0086 src=beam-edf-completion    wall= 0.011 
+unlockhard_n100_s2_ut        repair  valid=1 pts=  13.6641 ff= 0.0022 src=repair                 wall= 0.007 
+unlockhard_n100_s2_ut        full    valid=1 pts=  13.6641 ff= 0.0027 src=repair                 wall= 0.008 
+unlockhard_n100_s3_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.003 token-cost budget exceeded
+unlockhard_n100_s3_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.402 token-cost budget exceeded
+unlockhard_n100_s3_ut        beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 2.287 token-cost budget exceeded
+unlockhard_n100_s3_ut        repair  valid=1 pts=  13.5519 ff= 0.0089 src=repair                 wall= 0.013 
+unlockhard_n100_s3_ut        full    valid=1 pts=  13.5519 ff= 0.0090 src=repair                 wall= 0.014 
+unlockhard_n200_s1_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+unlockhard_n200_s1_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n200_s1_ut        beam    valid=1 pts=  13.4152 ff= 0.0057 src=beam                   wall= 0.008 
+unlockhard_n200_s1_ut        repair  valid=1 pts=  13.4152 ff= 0.0042 src=repair                 wall= 0.009 
+unlockhard_n200_s1_ut        full    valid=1 pts=  13.4152 ff= 0.0042 src=repair                 wall= 0.009 
+unlockhard_n200_s2_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.006 token-cost budget exceeded
+unlockhard_n200_s2_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n200_s2_ut        beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.397 token-cost budget exceeded
+unlockhard_n200_s2_ut        repair  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n200_s2_ut        full    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n200_s3_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.005 token-cost budget exceeded
+unlockhard_n200_s3_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.404 token-cost budget exceeded
+unlockhard_n200_s3_ut        beam    valid=1 pts=  13.3711 ff= 0.0078 src=beam-edf-completion    wall= 0.010 
+unlockhard_n200_s3_ut        repair  valid=1 pts=  13.4137 ff= 0.0038 src=repair                 wall= 0.011 
+unlockhard_n200_s3_ut        full    valid=1 pts=  13.4137 ff= 0.0040 src=repair                 wall= 0.012 
+unlockhard_n500_s1_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.018 token-cost budget exceeded
+unlockhard_n500_s1_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.405 token-cost budget exceeded
+unlockhard_n500_s1_ut        beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.052 token-cost budget exceeded
+unlockhard_n500_s1_ut        repair  valid=1 pts=  11.1870 ff= 0.7202 src=repair                 wall= 0.736 
+unlockhard_n500_s1_ut        full    valid=1 pts=  11.1870 ff= 0.7260 src=repair                 wall= 0.739 
+unlockhard_n500_s2_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.018 token-cost budget exceeded
+unlockhard_n500_s2_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.403 token-cost budget exceeded
+unlockhard_n500_s2_ut        beam    valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 3.634 token-cost budget exceeded
+unlockhard_n500_s2_ut        repair  valid=1 pts=  11.5677 ff= 0.0539 src=repair                 wall= 0.134 
+unlockhard_n500_s2_ut        full    valid=1 pts=  11.5677 ff= 0.0722 src=repair                 wall= 0.160 
+unlockhard_n500_s3_ut        edf     valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 0.017 token-cost budget exceeded
+unlockhard_n500_s3_ut        greedy  valid=0 pts=   0.0000 ff=-1.0000 src=none                   wall= 4.405 token-cost budget exceeded
+unlockhard_n500_s3_ut        beam    valid=1 pts=  11.7098 ff= 0.0267 src=beam-edf-completion    wall= 0.030 
+unlockhard_n500_s3_ut        repair  valid=1 pts=  11.7098 ff= 0.0205 src=repair                 wall= 0.036 
+unlockhard_n500_s3_ut        full    valid=1 pts=  11.7098 ff= 0.0242 src=repair                 wall= 0.044 
+
+SUMMARY (timing on a shared 4-CPU machine, runs strictly sequential)
+mode=edf     cases=36 valid=3 points=56.428 ff_median=0.0026 ff_p95=0.0034 ff_max=0.0034 wall_max=0.025 rss_max_kb=15964
+    costhard valid 0/9 points 0.000
+    mixedhard valid 2/9 points 43.628
+    unlock  valid 1/9 points 12.800
+    unlockhard valid 0/9 points 0.000
+mode=greedy  cases=36 valid=7 points=137.855 ff_median=0.0023 ff_p95=0.0735 ff_max=0.0735 wall_max=4.413 rss_max_kb=15964
+    costhard valid 1/9 points 14.045
+    mixedhard valid 5/9 points 111.009
+    unlock  valid 1/9 points 12.800
+    unlockhard valid 0/9 points 0.000
+mode=beam    cases=36 valid=18 points=289.259 ff_median=0.0052 ff_p95=0.0720 ff_max=0.0720 wall_max=4.452 rss_max_kb=47904
+    costhard valid 4/9 points 55.437
+    mixedhard valid 6/9 points 130.338
+    unlock  valid 3/9 points 37.451
+    unlockhard valid 5/9 points 66.034
+mode=repair  cases=36 valid=32 points=466.406 ff_median=0.0099 ff_p95=1.8018 ff_max=2.1745 wall_max=4.437 rss_max_kb=15964
+    costhard valid 9/9 points 106.451
+    mixedhard valid 8/9 points 165.755
+    unlock  valid 7/9 points 91.784
+    unlockhard valid 8/9 points 102.416
+mode=full    cases=36 valid=31 points=463.045 ff_median=0.0090 ff_p95=0.7260 ff_max=2.6853 wall_max=4.404 rss_max_kb=22392
+    costhard valid 8/9 points 103.054
+    mixedhard valid 8/9 points 165.755
+    unlock  valid 7/9 points 91.820
+    unlockhard valid 8/9 points 102.416

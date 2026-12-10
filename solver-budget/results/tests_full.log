@@ -1,0 +1,27 @@
+== A. samples
+sample1: valid=True points=14.0714859355 expected=14.0714859355 OK
+sample2: valid=True points=0.1836316438 expected=0.1836316438 OK
+== B. selftest (exhaustive EDF / bound / filter checks)
+{'inst': 840, 'edf_mismatch': 0, 'prefixes': 808382, 'bound_viol': 0, 'leaf_mismatch': 0, 'filter_viol': 0, 'infeasible': 62, 'tighten_infeasible': 263} mean variable-cost bound/true ratio over instances=0.9838
+== C. small instances vs exhaustive oracle
+heuristic: cases=320 valid=320 invalid_but_feasible=0 optimal=320 mean_rel_gap_nonopt=0.0000 max_rel_gap=0.0000
+default: cases=320 valid=320 invalid_but_feasible=0 optimal=320 mean_rel_gap_nonopt=0.0000 max_rel_gap=0.0000
+== D. tight budget = exact minimum cost (N=10..20)
+mode=edf     cases=150 feasible=60 (40.0%) ff_median=0.0006s ff_max=0.0011s
+mode=greedy  cases=150 feasible=119 (79.3%) ff_median=0.0006s ff_max=0.0034s
+mode=beam    cases=150 feasible=144 (96.0%) ff_median=0.0006s ff_max=0.0019s
+mode=repair  cases=150 feasible=150 (100.0%) ff_median=0.0006s ff_max=0.0038s
+mode=full    cases=150 feasible=150 (100.0%) ff_median=0.0006s ff_max=0.0016s
+== E. move-delta test
+cost 30 MOVETEST n=30 moves_checked=512 dp_calls=124 bad=0 dp_rejected=0
+cost 120 MOVETEST n=120 moves_checked=1103 dp_calls=149 bad=0 dp_rejected=0
+collab 30 MOVETEST n=30 moves_checked=57 dp_calls=139 bad=0 dp_rejected=0
+collab 120 MOVETEST n=120 moves_checked=26 dp_calls=129 bad=0 dp_rejected=0
+risk 30 MOVETEST n=30 moves_checked=1179 dp_calls=137 bad=0 dp_rejected=0
+risk 120 MOVETEST n=120 moves_checked=119 dp_calls=136 bad=0 dp_rejected=0
+mixed 30 MOVETEST n=30 moves_checked=1527 dp_calls=130 bad=0 dp_rejected=0
+mixed 120 MOVETEST n=120 moves_checked=74 dp_calls=124 bad=0 dp_rejected=0
+unlock 30 MOVETEST n=30 moves_checked=2039 dp_calls=145 bad=0 dp_rejected=0
+unlock 120 MOVETEST n=120 moves_checked=631 dp_calls=120 bad=0 dp_rejected=0
+
+FAILURES: 0
