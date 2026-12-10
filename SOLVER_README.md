@@ -1,6 +1,6 @@
 # Multi-Agent Collaboration Routing: solver specification and agent handoff
 
-> **Status:** reviewed design, no solver code yet. This file tells implementing agents and reviewers **what to build, in what order, and how a change is accepted**.
+> **Status** · The [directed-path solver](solver-path/main.cpp), [exact-window solver](solver-exact/main.cpp) and [evaluator](evaluator/README.md) implement parts of this design. See the [paired results](evaluator/agents-456-holdout.json).
 >
 > **Related files:**
 > - [`README.md`](./README.md): problem statement and the original analysis. Its §4 "slack-safe" rule is wrong; see §3.3 below.
