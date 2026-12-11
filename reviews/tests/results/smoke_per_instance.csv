@@ -1,0 +1,7 @@
+case,family,n,solver,status,points,elapsed_s,peak_kib
+sample1,fixture,4,merged,valid-positive,14.0714859355,0.005,4472
+sample2,fixture,3,merged,valid-positive,0.1836316438,0.005,4480
+first-slot,fixture,2,merged,valid-zero,0.0000000000,0.005,4456
+zero-singleton,fixture,1,merged,valid-positive,36.7879441171,0.005,4448
+directed-path,fixture,3,merged,valid-positive,36.7879441171,0.007,4464
+maximum-cost,fixture,500,merged,valid-positive,18.4123844430,4.409,15668

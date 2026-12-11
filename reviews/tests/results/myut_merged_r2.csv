@@ -1,0 +1,13 @@
+label,instance,rep,rc,wall_s,peak_mib,format_ok,valid,points,cost,budget,reason
+merged_r2,myut/deepunlock_n200_s1_ut.in,0,0,4.405,5.4,1,yes,15.5518940089,510872246200,510872246200,
+merged_r2,myut/deepunlock_n500_s1_ut.in,0,0,4.407,13.6,1,yes,11.3795598295,2436035576150,2436035576150,
+merged_r2,myut/entangled_n200_s1_ut.in,0,0,4.406,5.4,1,yes,14.1631464658,19612205238,19612205238,
+merged_r2,myut/entangled_n500_s1_ut.in,0,0,4.406,13.6,1,yes,10.0024216097,65415641832,65415641832,
+merged_r2,myut/rand_n200_s1_ut.in,0,0,4.405,12.7,1,no,0.0000000000,,,token-cost budget exceeded
+merged_r2,myut/rand_n500_s1_ut.in,0,0,4.406,13.9,1,no,0.0000000000,,,token-cost budget exceeded
+merged_r2,myut/sidney_n200_s1_ut.in,0,0,4.405,5.3,1,yes,13.7012152264,129163505983,129163505983,
+merged_r2,myut/sidney_n500_s1_ut.in,0,0,4.406,13.6,1,yes,10.5602908566,678159218209,678159218209,
+merged_r2,myut/skew_n200_s1_ut.in,0,0,4.407,5.4,1,yes,28.7425514221,1236668850000,1236668850000,
+merged_r2,myut/skew_n500_s1_ut.in,0,0,4.407,13.6,1,yes,27.8377752137,3806617750000,3806617750000,
+merged_r2,myut/zeroout_n200_s1_ut.in,0,0,4.405,5.4,1,yes,24.5640124176,16754578854,16754578854,
+merged_r2,myut/zeroout_n500_s1_ut.in,0,0,4.407,14.2,1,yes,20.5209848356,25296222895,25296222895,

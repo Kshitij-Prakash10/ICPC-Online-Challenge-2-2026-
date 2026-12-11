@@ -1,0 +1,69 @@
+BAD stress/deepunlock_n500_s1.in MERGED_TL=2 rc=1 valid: no
+==11299==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x506000015774 at pc 0x55d2e133b891 bp 0x7ffc9acbcae0 sp 0x7ffc9acbcad0
+READ of size 4 at 0x506000015774 thread T0
+    #0 0x55d2e133b890 in slotDP solver-merged/main.cpp:592
+    #1 0x55d2e133b890 in randomSlotDP solver-merged/main.cpp:634
+    #2 0x55d2e13459a4 in costRepair solver-merged/main.cpp:646
+    #3 0x55d2e13592f5 in run solver-merged/main.cpp:915
+    #4 0x55d2e135e1af in main solver-merged/main.cpp:1579
+    #5 0x7f0013c2a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #6 0x7f0013c2a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #7 0x55d2e12e7bc4 in _start (bin/merged_san+0x15bbc4) (BuildId: 1eba082f543549dce1c6d982d3a3ba856112e9d1)
+
+0x506000015774 is located 0 bytes after 52-byte region [0x506000015740,0x506000015774)
+allocated by thread T0 here:
+    #0 0x7f0014cfe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x55d2e13766e3 in std::__new_allocator<int>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x55d2e13766e3 in std::allocator_traits<std::allocator<int> >::allocate(std::allocator<int>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+BAD stress/sidney_n500_s1.in MERGED_TL=2 rc=1 valid: no
+==11349==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x506000012414 at pc 0x556bb1c8c891 bp 0x7ffccf2ad920 sp 0x7ffccf2ad910
+READ of size 4 at 0x506000012414 thread T0
+    #0 0x556bb1c8c890 in slotDP solver-merged/main.cpp:592
+    #1 0x556bb1c8c890 in randomSlotDP solver-merged/main.cpp:634
+    #2 0x556bb1c969a4 in costRepair solver-merged/main.cpp:646
+    #3 0x556bb1caa2f5 in run solver-merged/main.cpp:915
+    #4 0x556bb1caf1af in main solver-merged/main.cpp:1579
+    #5 0x7f8c7a62a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #6 0x7f8c7a62a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #7 0x556bb1c38bc4 in _start (bin/merged_san+0x15bbc4) (BuildId: 1eba082f543549dce1c6d982d3a3ba856112e9d1)
+
+0x506000012414 is located 0 bytes after 52-byte region [0x5060000123e0,0x506000012414)
+allocated by thread T0 here:
+    #0 0x7f8c7b6fe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x556bb1cc76e3 in std::__new_allocator<int>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x556bb1cc76e3 in std::allocator_traits<std::allocator<int> >::allocate(std::allocator<int>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+BAD agent1-ut/unlock_n500_s1_ut.in MERGED_TL=2 rc=1 valid: no
+==11392==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x50600000a1f4 at pc 0x55723ab29891 bp 0x7ffcfd4370e0 sp 0x7ffcfd4370d0
+READ of size 4 at 0x50600000a1f4 thread T0
+    #0 0x55723ab29890 in slotDP solver-merged/main.cpp:592
+    #1 0x55723ab29890 in randomSlotDP solver-merged/main.cpp:634
+    #2 0x55723ab339a4 in costRepair solver-merged/main.cpp:646
+    #3 0x55723ab472f5 in run solver-merged/main.cpp:915
+    #4 0x55723ab4c1af in main solver-merged/main.cpp:1579
+    #5 0x7f4c5e42a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #6 0x7f4c5e42a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #7 0x55723aad5bc4 in _start (bin/merged_san+0x15bbc4) (BuildId: 1eba082f543549dce1c6d982d3a3ba856112e9d1)
+
+0x50600000a1f4 is located 0 bytes after 52-byte region [0x50600000a1c0,0x50600000a1f4)
+allocated by thread T0 here:
+    #0 0x7f4c5f4fe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x55723ab646e3 in std::__new_allocator<int>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x55723ab646e3 in std::allocator_traits<std::allocator<int> >::allocate(std::allocator<int>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+BAD agent1-ut/costhard_n200_s1_ut.in MERGED_TL=2 rc=1 valid: no
+==11403==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x506000004e54 at pc 0x55f45077a891 bp 0x7fffcbb2fe60 sp 0x7fffcbb2fe50
+READ of size 4 at 0x506000004e54 thread T0
+    #0 0x55f45077a890 in slotDP solver-merged/main.cpp:592
+    #1 0x55f45077a890 in randomSlotDP solver-merged/main.cpp:634
+    #2 0x55f4507849a4 in costRepair solver-merged/main.cpp:646
+    #3 0x55f4507982f5 in run solver-merged/main.cpp:915
+    #4 0x55f45079d1af in main solver-merged/main.cpp:1579
+    #5 0x7f7ccd62a1c9 in __libc_start_call_main ../sysdeps/nptl/libc_start_call_main.h:58
+    #6 0x7f7ccd62a28a in __libc_start_main_impl ../csu/libc-start.c:360
+    #7 0x55f450726bc4 in _start (bin/merged_san+0x15bbc4) (BuildId: 1eba082f543549dce1c6d982d3a3ba856112e9d1)
+
+0x506000004e54 is located 0 bytes after 52-byte region [0x506000004e20,0x506000004e54)
+allocated by thread T0 here:
+    #0 0x7f7cce6fe548 in operator new(unsigned long) ../../../../src/libsanitizer/asan/asan_new_delete.cpp:95
+    #1 0x55f4507b56e3 in std::__new_allocator<int>::allocate(unsigned long, void const*) /usr/include/c++/13/bits/new_allocator.h:151
+    #2 0x55f4507b56e3 in std::allocator_traits<std::allocator<int> >::allocate(std::allocator<int>&, unsigned long) /usr/include/c++/13/bits/alloc_traits.h:482
+SAN TOTAL runs=549 bad=4

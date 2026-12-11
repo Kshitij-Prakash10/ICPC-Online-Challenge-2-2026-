@@ -1,0 +1,17 @@
+case,family,n,solver,status,points,elapsed_s,peak_kib
+cost-n8-s101,cost,8,merged,valid-positive,18.4479874086,0.005,4460
+cost-n40-s102,cost,40,merged,valid-positive,17.9421543337,4.404,4472
+cost-n120-s103,cost,120,merged,valid-positive,17.9955880506,4.407,4808
+cost-n500-s104,cost,500,merged,valid-positive,12.3495192411,4.409,16180
+gain-n8-s1101,gain,8,merged,valid-positive,95.0166529051,0.005,4472
+gain-n40-s1102,gain,40,merged,valid-positive,91.9621115940,4.404,4468
+gain-n120-s1103,gain,120,merged,valid-positive,85.5813755125,4.405,4696
+gain-n500-s1104,gain,500,merged,valid-positive,58.0658507511,4.411,16040
+risk-n8-s2101,risk,8,merged,valid-positive,57.9079457134,0.007,4476
+risk-n40-s2102,risk,40,merged,valid-positive,51.9818490956,4.406,4476
+risk-n120-s2103,risk,120,merged,valid-positive,50.9129248685,4.406,4828
+risk-n500-s2104,risk,500,merged,valid-positive,49.5107227230,4.409,16192
+mixed-n8-s3101,mixed,8,merged,valid-positive,35.8597264436,0.005,4476
+mixed-n40-s3102,mixed,40,merged,valid-positive,33.5750604878,4.406,4480
+mixed-n120-s3103,mixed,120,merged,valid-positive,32.0896438378,4.405,4620
+mixed-n500-s3104,mixed,500,merged,valid-positive,31.3642698969,4.407,16192

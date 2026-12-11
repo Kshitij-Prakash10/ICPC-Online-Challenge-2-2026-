@@ -1,0 +1,13 @@
+label,instance,rep,rc,wall_s,peak_mib,format_ok,valid,points,cost,budget,reason
+path,myut/deepunlock_n200_s1_ut.in,0,0,4.404,4.0,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/deepunlock_n500_s1_ut.in,0,0,4.404,5.6,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/entangled_n200_s1_ut.in,0,0,2.720,4.3,1,yes,14.1631464658,19612205238,19612205238,
+path,myut/entangled_n500_s1_ut.in,0,0,4.405,7.6,1,yes,10.0024216097,65415641832,65415641832,
+path,myut/rand_n200_s1_ut.in,0,0,4.405,4.0,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/rand_n500_s1_ut.in,0,0,4.405,5.6,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/sidney_n200_s1_ut.in,0,0,4.405,4.0,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/sidney_n500_s1_ut.in,0,0,4.405,5.6,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/skew_n200_s1_ut.in,0,0,4.405,4.5,1,yes,26.5486993660,1236668850000,1236668850000,
+path,myut/skew_n500_s1_ut.in,0,0,4.405,7.9,1,yes,25.8603697316,3806617750000,3806617750000,
+path,myut/zeroout_n200_s1_ut.in,0,0,4.404,4.0,1,no,0.0000000000,,,token-cost budget exceeded
+path,myut/zeroout_n500_s1_ut.in,0,0,4.406,5.6,1,no,0.0000000000,,,token-cost budget exceeded

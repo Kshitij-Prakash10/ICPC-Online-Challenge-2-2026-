@@ -1,0 +1,3 @@
+{"instances": 736, "runs": 1472, "invalid": 0, "crash": 0, "suboptimal": 0, "skipped_infeasible": 0}
+default runs 736 max_gap 0.0 sum_gap 0.0 n_gap>1e-6 0
+heur runs 736 max_gap 0.0 sum_gap 0.0 n_gap>1e-6 0

@@ -1,0 +1,5 @@
+label,instance,rep,rc,wall_s,peak_mib,format_ok,valid,points,cost,budget,reason
+merged,sg/sparsegain_n200_s1.in,0,0,4.407,5.3,1,yes,12.9323042489,134738236401,1345883316460,
+merged,sg/sparsegain_n200_s2.in,0,0,4.405,5.2,1,yes,23.7505694637,106308102280,1492898283340,
+merged,sg/sparsegain_n500_s1.in,0,0,4.408,12.4,1,yes,19.4633290806,568399543712,7387893701720,
+merged,sg/sparsegain_n500_s2.in,0,0,4.410,12.6,1,yes,9.5061722753,534421055630,5599230897460,
