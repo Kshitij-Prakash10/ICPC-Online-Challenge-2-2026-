@@ -28,6 +28,10 @@
 //   SB_NOIMPROVE=1    stop once the feasibility front end has a feasible order (test harness)
 //   MERGED_NOFB=1     skip the fb feasibility front end (ablation)
 //   ANNEAL_MODE=pd    perturb-and-descend instead of SA (ablation)
+//   MERGED_DETERMINISTIC=1  measure every deadline in fitted work-seconds instead of wall time:
+//                     same input + seed -> same output; wall-clock safety stop at TL + 0.15 s
+//                     (MERGED_HARD_WALL=<s> overrides; MERGED_TIME_SCALE=<x> scales the work clock)
+//   MERGED_WORKDUMP=1 print the per-category work counters on stderr (calibration)
 //   SB_SELFTEST=1 (N<=8), SB_MOVETEST=<iters>, ANNEAL_SELFTEST=1: built-in differential tests (stderr)
 #include <bits/stdc++.h>
 using namespace std;
@@ -36,13 +40,45 @@ typedef unsigned long long ull;
 
 static vector<char> g_input;
 
+// ---------------------------------------------------------------- work clock
+// Every inner loop that matters for run time adds an operation count to g_ops. In the default
+// mode the clocks below ignore it and read the wall clock. With MERGED_DETERMINISTIC=1 they
+// return g_ops / g_opsPerSec instead, so the same input and seed always take the same path and
+// print the same order on any machine. A wall-clock safety stop (g_hardWall) still ends the
+// search on a slow machine; only a run that reaches it loses reproducibility.
+// Work categories. The cost of one unit of category c, in picoseconds, is
+// DET_PS[c] + DET_PS_N[c] * N / 500. They were fitted by non-negative least squares on
+// wall-clock runs on the reference container, on top of a small floor per category so that no
+// loop can run without advancing the clock, then scaled up so the fastest-running instance seen
+// still ends within the cutoff (fit and residuals: solver-merged/RESULTS.md).
+enum { WK_BUILD, WK_FB_EVAL, WK_FB_EDF, WK_SLACK, WK_GREEDY_SLOT, WK_CLOSURE, WK_LOAD,
+       WK_SWEEP_CALL, WK_SWEEP_STEP, WK_DP_STATES, WK_SLOT_PICK, WK_AN_EVAL, WK_AN_EDF,
+       WK_LOOKAHEAD, WK_MOVE_SCAN, WK_MOVE_APPLY, WK_PROPOSE, WK_PARSE, WK_DP_LIVE, WK_LEGAL, WK_EXP, WK_NCAT };
+static ull g_cnt[WK_NCAT];
+static const ull DET_PS[WK_NCAT] = {1172, 1172, 1758, 352, 352, 27727, 1172, 16127, 352, 35, 43833,
+                                    1172, 1758, 1700752, 323, 586, 13010, 3630, 6246, 92038, 2344};
+static const ull DET_PS_N[WK_NCAT] = {0, 0, 0, 0, 0, 0, 0, 25177, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static ull g_w[WK_NCAT];
+static bool g_det = false;
+static double g_timeScale = 1.0, g_hardWall = 1e18;
+#define WKC(c, n) (g_cnt[c] += (ull)(n))
+static inline double workSeconds() {
+    ull ps = 0;
+    for (int c = 0; c < WK_NCAT; ++c) ps += g_cnt[c] * g_w[c];
+    return (double)ps * 1e-12 * g_timeScale;
+}
+static inline double clockSince(chrono::steady_clock::time_point t0) {
+    double real = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+    if (!g_det) return real;
+    if (real > g_hardWall) return 1e9;  // safety stop: every deadline has passed
+    return workSeconds();
+}
+
 namespace fb {
 typedef bitset<512> BS;
 
 static chrono::steady_clock::time_point T0;
-static inline double elapsed() {
-    return chrono::duration<double>(chrono::steady_clock::now() - T0).count();
-}
+static inline double elapsed() { return clockSince(T0); }
 
 // ---------------------------------------------------------------- input
 static vector<char> buf;
@@ -95,6 +131,7 @@ static inline int R(int a, int b) { return (a < 0 || b < 0) ? 0 : Rm[a * N + b];
 // ---------------------------------------------------------------- evaluation
 struct Eval { bool structural = false; ll C = 0, G = 0, E = 0; };
 static Eval evaluate(const vector<int>& p) {  // independent check on ORIGINAL constraints
+    WKC(1, 2 * N + edges.size());
     Eval e;
     if ((int)p.size() != N) return e;
     vector<int> pos(N, -1);
@@ -187,6 +224,7 @@ static inline bool smithLess(int a, int b) {  // o_a/w_a < o_b/w_b, ties by id
 }
 static void buildBound() {
     C0 = 0;
+    WKC(0, 4 * N * N);
     for (int i = 0; i < N; ++i) C0 += L0 * W[i] + PO[i] * O[i];
     D.assign((size_t)N * N, 0);
     rowDiff0.assign(N, 0);
@@ -207,6 +245,7 @@ static void buildBound() {
 static bool edfComplete(const vector<int>& prefix, vector<int>* out, int tie) {
     static vector<int> indeg, placed;
     static vector<vector<int>> bucket;
+    WKC(2, 3 * N + edges.size());
     indeg.assign(N, 0); placed.assign(N, 0);
     if ((int)bucket.size() != N + 1) bucket.assign(N + 1, {});
     for (auto& b : bucket) b.clear();
@@ -235,6 +274,7 @@ static bool edfComplete(const vector<int>& prefix, vector<int>* out, int tie) {
 
 // Saturated-slot filter: returns d* (max admissible deadline) or -1 if dead; N if no saturation.
 static int slackFilter(const BS& placed, int k, vector<int>& cnt) {
+    WKC(3, 2 * N);
     cnt.assign(N, 0);
     for (int i = 0; i < N; ++i) if (!placed[i]) { if (hi[i] < k) return -1; cnt[hi[i]]++; }
     int cum = 0, dstar = N;
@@ -258,6 +298,7 @@ static bool greedyConstruct(int variant, bool prune, vector<int>& out, double no
     ll G = 0;
     vector<pair<double,int>> cand;
     for (int k = 0; k < N; ++k) {
+        WKC(4, 4 * N);
         int dstar = slackFilter(placed, k, cnt);
         if (dstar < 0) return false;
         cand.clear();
@@ -325,6 +366,7 @@ static bool closureGreedy(bool prune, vector<int>& out, double noise, double dea
     vector<int> ext;
     uniform_real_distribution<double> U(1.0 - noise, 1.0 + noise);
     for (int k = 0; k < N; ++k) {
+        WKC(4, 4 * N);
         if (elapsed() > deadline) return false;
         int dstar = slackFilter(placed, k, cnt);
         if (dstar < 0) return false;
@@ -334,6 +376,7 @@ static bool closureGreedy(bool prune, vector<int>& out, double noise, double dea
             for (int v = 0; v < N; ++v) {
                 if (placed[v]) continue;
                 BS A = anc[v] & unpl; A[v] = 1;
+                WKC(5, 16 + 2 * A.count());
                 ll ao = 0, aw = 0;
                 for (int y = A._Find_first(); y < N; y = A._Find_next(y)) { ao += O[y]; aw += W[y]; }
                 // extend by agents that become ready after A and lower the ratio
@@ -392,6 +435,7 @@ static bool closureGreedy(bool prune, vector<int>& out, double noise, double dea
 struct Sol {
     vector<int> p, pos; ll C = 0, G = 0, E = 0;
     void load(const vector<int>& q) {
+        WKC(6, N);
         p = q; pos.assign(N, 0);
         for (int k = 0; k < N; ++k) pos[p[k]] = k;
         Eval e = evaluate(p); C = e.C; G = e.G; E = e.E;
@@ -405,6 +449,7 @@ static inline void edgeDelta(const Sol& s, int i, int j, int k, ll& dG, ll& dE) 
     dE = (ll)R(p, b0) + R(be, a0) + R(ae, q) - R(p, a0) - R(ae, b0) - R(be, q);
 }
 static inline void applySwap(Sol& s, int i, int j, int k, ll dC, ll dG, ll dE) {
+    WKC(6, 2 * (k - i + 1));
     rotate(s.p.begin() + i, s.p.begin() + j + 1, s.p.begin() + k + 1);
     for (int t = i; t <= k; ++t) s.pos[s.p[t]] = t;
     s.C += dC; s.G += dG; s.E += dE;
@@ -424,6 +469,7 @@ template <class F>
 static void sweepBlock(const Sol& s, int a, int L, int maxDist, int dir, F&& cb) {
     int e = a + L - 1;
     if (e >= N) return;
+    WKC(7, 8 + 2 * L);
     ll OA = 0, WA = 0; BS dA, aA;
     int slackR = INT_MAX, slackL = INT_MAX;
     for (int t = a; t <= e; ++t) {
@@ -436,6 +482,7 @@ static void sweepBlock(const Sol& s, int a, int L, int maxDist, int dir, F&& cb)
         for (int k = e + 1, d = 1; k < N && d <= maxDist; ++k, ++d) {
             int b = s.p[k];
             if (dA[b] || k - L < lo[b] || d > slackR) break;
+            WKC(8, 1);
             OB += O[b]; WB += W[b];
             if (!cb(a, e, k, OB * WA - OA * WB)) return;
         }
@@ -446,6 +493,7 @@ static void sweepBlock(const Sol& s, int a, int L, int maxDist, int dir, F&& cb)
         for (int t = a - 1, d = 1; t >= 0 && d <= maxDist; --t, ++d) {
             int b = s.p[t];
             if (aA[b] || t + L > hi[b] || d > slackL) break;
+            WKC(8, 1);
             OB += O[b]; WB += W[b];
             if (!cb(t, a - 1, e, OA * WB - OB * WA)) return;
         }
@@ -460,8 +508,10 @@ static void sweepSwap(const Sol& s, int a, int maxDist, F&& cb) {
     if (a < lo[x]) return;
     BS seg; seg[x] = 1;          // agents in [a, b-1]
     ll OM = 0, WM = 0;
+    WKC(7, 4);
     for (int b = a + 1, d = 1; b < N && d <= maxDist; ++b, ++d) {
         int y = s.p[b];
+        WKC(8, 2);
         if (des[x][y]) break;     // x cannot move past y (or anything beyond)
         if (b <= hi[x] && lo[y] <= a && (anc[y] & seg).none()) {
             ll dC = O[y] * WM + OM * W[x] + O[y] * W[x] - O[x] * WM - OM * W[y] - O[x] * W[y];
@@ -526,12 +576,14 @@ static bool windowDP(Sol& s, int st, int b) {
     vector<int> pm(b, 0);
     for (int x = 0; x < b; ++x) for (int y = 0; y < b; ++y) if (anc[A[x]][A[y]]) pm[x] |= 1 << y;
     int F = 1 << b;
+    WKC(9, (ull)F * (b + 2) + b * b);
     vector<ll> Dp(F, LLONG_MAX), osum(F, 0);
     vector<signed char> par(F, -1);
     for (int m = 1; m < F; ++m) { int lb = __builtin_ctz(m); osum[m] = osum[m & (m - 1)] + O[A[lb]]; }
     Dp[0] = 0;
     for (int m = 0; m < F; ++m) {
         if (Dp[m] == LLONG_MAX) continue;
+        WKC(18, b);
         int slot = st + __builtin_popcount(m);
         for (int x = 0; x < b; ++x) {
             if (m >> x & 1) continue;
@@ -584,12 +636,14 @@ static bool slotDP(Sol& s, vector<int> slots) {
         for (int v : succ[ax]) if (!sel[s.pos[v]]) mnD[x] = min(mnD[x], s.pos[v]);
     }
     int F = 1 << b;
+    WKC(9, (ull)F * (b + 2) + 3 * N + b * b);
     vector<ll> Dp(F, LLONG_MAX), osum(F, 0);
     vector<signed char> par(F, -1);
     for (int m = 1; m < F; ++m) { int lb = __builtin_ctz(m); osum[m] = osum[m & (m - 1)] + O[A[lb]]; }
     Dp[0] = 0;
     for (int m = 0; m < F; ++m) {
         if (Dp[m] == LLONG_MAX) continue;
+        WKC(18, b);
         int t = __builtin_popcount(m);
         if (t >= b) continue;  // full mask: no successor (slots[b] is out of range)
         int slot = slots[t];
@@ -618,6 +672,7 @@ static bool slotDP(Sol& s, vector<int> slots) {
 // Sample slot sets: flexible slots near one or two random centres.
 static bool randomSlotDP(Sol& s, int K) {
     vector<int> slots;
+    WKC(10, 4 * K * K);
     int c1 = (int)(rng() % N), c2 = (int)(rng() % N);
     bool two = rng() & 1;
     auto collect = [&](int c, int want) {
@@ -873,9 +928,7 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
 
 namespace an {
 static const auto T_START = chrono::steady_clock::now();
-static double elapsed() {
-    return chrono::duration<double>(chrono::steady_clock::now() - T_START).count();
-}
+static double elapsed() { return clockSince(T_START); }
 static const char* DEFAULT_MODE = "sa";
 static const double DEFAULT_T1 = 0.01;
 
@@ -928,6 +981,7 @@ static inline int Rv(int u, int v) { return (u < 0 || v < 0) ? 0 : Rm[u * N + v]
 // ---------------------------------------------------------------- evaluator (independent)
 struct Eval { bool structOk; ll cost, G, E; const char* why; };
 static Eval evaluate(const vector<int>& ord) {
+    WKC(11, 2 * N + edges.size());
     Eval e{false, 0, 0, 0, ""};
     if ((int)ord.size() != N) { e.why = "size"; return e; }
     vector<int> p(N, -1);
@@ -1001,6 +1055,7 @@ static bool buildStructure() {
 // EDF completion from slot k (0-based) given placed set. Appends completion to out (if non-null).
 static bool edfComplete(const vector<char>& placed, int k, vector<int>* out) {
     static vector<int> cnt; static vector<vector<int>> bucket;
+    WKC(12, 3 * N + edges.size());
     cnt.assign(N, 0); bucket.assign(N + 2, {});
     for (int v = 0; v < N; v++) if (!placed[v]) for (int p : preds[v]) if (!placed[p]) cnt[v]++;
     priority_queue<pair<int,int>, vector<pair<int,int>>, greater<pair<int,int>>> pq;
@@ -1029,6 +1084,7 @@ static double Hest = 1;
 // Saturated-slot filter (1-based slots, next slot k+1): returns d*, the first deadline whose
 // slots k+1..d* are all needed by agents with hi <= d*; N if none, -1 if already dead.
 static int slackFilter(const vector<char>& placed, int k, vector<int>& cnt) {
+    WKC(3, 2 * N);
     cnt.assign(N + 1, 0);
     for (int v = 0; v < N; v++) if (!placed[v]) { if (hi[v] < k + 1) return -1; cnt[hi[v]]++; }
     int cum = 0;
@@ -1057,6 +1113,7 @@ static bool greedyConstruct(int variant, double noise, vector<int>& ord, double 
     static vector<int> need, need_st; static int stamp = 0;
     need.assign(N, 0); need_st.assign(N, 0); stamp = 0;
     for (int k = 0; k < N; k++) {
+        WKC(4, 4 * N);
         if (elapsed() > deadline) return false;
         int dstar = slackFilter(placed, k, scnt);
         if (dstar < 0) return false;
@@ -1085,6 +1142,7 @@ static bool greedyConstruct(int variant, double noise, vector<int>& ord, double 
                     for (int st = 0; st < 24 && !hq.empty(); st++) {
                         int c = hq.top().second; hq.pop();
                         so += O[c]; sw += W[c]; key = min(key, so / sw * nz[v]);
+                        WKC(13, 4 + succs[c].size());
                         touch(c);
                     }
                 }
@@ -1122,6 +1180,7 @@ struct State {
     vector<int> ord, pos;
     ll C = 0, G = 0, E = 0;
     void init(const vector<int>& o) {
+        WKC(6, N);
         ord = o; pos.assign(N, 0);
         for (int k = 0; k < N; k++) pos[ord[k]] = k;
         Eval e = evaluate(ord); C = e.cost; G = e.G; E = e.E;
@@ -1135,6 +1194,7 @@ struct Mv { int type; int a, len, t; ll dC, dG, dE; }; // type 0: block (a,len)-
 static bool evalBlock(const State& s, int a, int len, int t, Mv& mv) {
     mv.type = 0; mv.a = a; mv.len = len; mv.t = t;
     if (t == a || t < 0 || t + len > N || a < 0 || a + len > N || len < 1) return false;
+    WKC(14, len + (t < a ? a - t : t - a));
     const int* o = s.ord.data();
     ll OA = 0, WA = 0;
     for (int k = 0; k < len; k++) {
@@ -1166,12 +1226,14 @@ static bool evalBlock(const State& s, int a, int len, int t, Mv& mv) {
     else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
     mv.dG = (ll)-Sv(prv, a0) - Sv(ae, nxt) + Sv(prv, nxt) - Sv(c, d) + Sv(c, a0) + Sv(ae, d);
     mv.dE = (ll)-Rv(prv, a0) - Rv(ae, nxt) + Rv(prv, nxt) - Rv(c, d) + Rv(c, a0) + Rv(ae, d);
+    WKC(WK_LEGAL, 1);
     return true;
 }
 static bool evalSwap(const State& s, int i, int j, Mv& mv) {
     mv.type = 1; mv.a = i; mv.t = j; mv.len = 1;
     if (i > j) swap(i, j), mv.a = i, mv.t = j;
     if (j < i + 2 || i < 0 || j >= N) return false;
+    WKC(14, j - i);
     const int* o = s.ord.data();
     int x = o[i], y = o[j];
     if (desc_[x][y]) return false;
@@ -1186,6 +1248,7 @@ static bool evalSwap(const State& s, int i, int j, Mv& mv) {
     int p = i > 0 ? o[i - 1] : -1, n1 = o[i + 1], p2 = o[j - 1], n2 = j + 1 < N ? o[j + 1] : -1;
     mv.dG = (ll)-Sv(p, x) - Sv(x, n1) - Sv(p2, y) - Sv(y, n2) + Sv(p, y) + Sv(y, n1) + Sv(p2, x) + Sv(x, n2);
     mv.dE = (ll)-Rv(p, x) - Rv(x, n1) - Rv(p2, y) - Rv(y, n2) + Rv(p, y) + Rv(y, n1) + Rv(p2, x) + Rv(x, n2);
+    WKC(WK_LEGAL, 1);
     return true;
 }
 static void applyRaw(vector<int>& ord, const Mv& mv) {
@@ -1195,6 +1258,7 @@ static void applyRaw(vector<int>& ord, const Mv& mv) {
     else rotate(ord.begin() + a, ord.begin() + a + len, ord.begin() + t + len);
 }
 static void applyMove(State& s, const Mv& mv) {
+    WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
     applyRaw(s.ord, mv);
     int l, r;
     if (mv.type == 1) { l = mv.a; r = mv.t; s.pos[s.ord[l]] = l; s.pos[s.ord[r]] = r; }
@@ -1207,6 +1271,7 @@ static void applyMove(State& s, const Mv& mv) {
 
 static vector<vector<int>> nbSucc; // top successors by static weight among legal arcs
 static void buildNeighbours() {
+    WKC(0, 4 * N * N);
     nbSucc.assign(N, {});
     const int K = 10;
     for (int i = 0; i < N; i++) {
@@ -1236,6 +1301,7 @@ static int randDist() {
 }
 // Propose a move; returns true if structurally legal (deltas filled).
 static bool propose(const State& s, int op, Mv& mv) {
+    WKC(16, 6);
     mv.type = -1;
     if (N < 2) return false;
     switch (op) {
@@ -1396,6 +1462,7 @@ static void runSA(State cur, double tEnd, double t1frac) {
         if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
         ST.leg[op]++;
         double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE);
+        if (d < 0) WKC(WK_EXP, 1);
         bool acc = d >= 0 || (d > -INFINITY && urand() < exp(d / T));
         if (!acc) continue;
         applyMove(cur, mv); ST.acc[op]++;
@@ -1520,6 +1587,15 @@ int main() {
     if (const char* e = getenv("SB_TIME")) TL = atof(e);      // alias used by solver-budget/tests.py
     if (const char* e = getenv("MERGED_TL")) TL = atof(e);
     bool log_ = getenv("MERGED_LOG") != nullptr || getenv("SB_LOG") != nullptr;
+    if (const char* e = getenv("MERGED_DETERMINISTIC")) g_det = atoi(e) != 0;
+    if (g_det) {
+        // Deadlines are then measured in fitted work-seconds. The safety stop keeps a machine
+        // that is slower than the reference container under the 5 s limit.
+        if (const char* e = getenv("MERGED_TIME_SCALE")) g_timeScale = atof(e);
+        g_hardWall = TL + 0.15;
+        if (const char* e = getenv("MERGED_HARD_WALL")) g_hardWall = atof(e);
+    }
+    WKC(17, 8 * g_input.size());  // both namespaces parse the whole input
     bool noImprove = getenv("SB_NOIMPROVE") != nullptr;  // feasibility phase only (test harness)
     int n = 0;
     {   // peek N
@@ -1528,6 +1604,7 @@ int main() {
     }
     if (n <= 0) { printf("\n"); return 0; }
     if (n == 1) { printf("1\n"); return 0; }
+    for (int c = 0; c < WK_NCAT; ++c) g_w[c] = DET_PS[c] + DET_PS_N[c] * (ull)n / 500;
 
     // Phase 1: feasibility front end (also exact for N <= 9)
     fb::FbResult f;
@@ -1575,7 +1652,12 @@ int main() {
     fwrite(s.data(), 1, s.size(), stdout);
     fflush(stdout);
     if (log_)
-        fprintf(stderr, "MERGED n=%d exact=%d first_feasible_t=%.4f src=%s fb_end=%.3f an_start=%.3f sa_start=%.3f an_repair=%d feasible=%d points=%.10f end=%.3f\n",
-                n, (int)f.exact, f.hasBest ? f.tFirst : (a.feasible ? an::tFirstFeasible : -1.0), f.hasBest ? f.src.c_str() : (a.feasible ? "anneal" : "none"), tFb, tAn0, a.tStart2, a.repairRounds, (int)feasible, bestPts, sinceStart());
+        fprintf(stderr, "MERGED n=%d exact=%d first_feasible_t=%.4f src=%s fb_end=%.3f an_start=%.3f sa_start=%.3f an_repair=%d feasible=%d points=%.10f end=%.3f work_s=%.3f det=%d\n",
+                n, (int)f.exact, f.hasBest ? f.tFirst : (a.feasible ? an::tFirstFeasible : -1.0), f.hasBest ? f.src.c_str() : (a.feasible ? "anneal" : "none"), tFb, tAn0, a.tStart2, a.repairRounds, (int)feasible, bestPts, sinceStart(), workSeconds(), (int)g_det);
+    if (getenv("MERGED_WORKDUMP")) {
+        fprintf(stderr, "WORKDUMP end=%.4f n=%d", sinceStart(), n);
+        for (int c = 0; c < WK_NCAT; ++c) fprintf(stderr, " %llu", g_cnt[c]);
+        fprintf(stderr, "\n");
+    }
     return 0;
 }
