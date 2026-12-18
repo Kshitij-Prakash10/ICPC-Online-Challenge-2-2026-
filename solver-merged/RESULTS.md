@@ -6,7 +6,7 @@
   - Window tightening, EDF, the Smith order and the admissible pair bound.
   - Bound-guided and closure greedy constructions.
   - Cost repair: block moves, a 12-wide window DP and a DP over chosen slots.
-  - A prefix beam and a cost iterated local search.
+  - A cost iterated local search with noisy closure-greedy restarts (the prefix beam was removed after the review; see below).
   - Exhaustive search for N ≤ 9.
 - **`namespace an`** (from `solver-anneal/`): the score phase.
   - Its own constructors, including the Sidney-style look-ahead, which receive fb's best and cheapest orders as extra seeds.
@@ -14,8 +14,8 @@
 - **Output:** the best order that both namespaces' independent evaluators accept. If no order fits the budget, it prints the cheapest structurally valid order, which scores 0, and says so on stderr.
 
 **Timing:**
-- The front end stops at the cutoff minus 0.6 s, or as soon as it has a feasible order. An earlier build let it use the full cutoff, and the annealing constructors then pushed one run to 4.585 s.
-- After the front end, annealing runs until 4.4 s from process start.
+- The front end returns as soon as it has a feasible order. Without one, it keeps searching until the cutoff minus 0.35 s.
+- After the front end, annealing runs until 4.4 s from process start. Its constructors and the front end's closure greedy check a hard deadline at every slot, so they cannot overrun the cutoff.
 
 ## Reproduce
 
@@ -67,22 +67,36 @@ The ultratight instances come from `solver-budget/make_tight.py` (see `solver-bu
 
 Raw rows are in `ultratight_merged.csv`; the comparison data for the other solvers is in `../solver-comparison-ultratight.csv`.
 
+## Review fixes (applied after `reviews/FINAL_REVIEW.md`)
+
+**Changes:**
+1. `slotDP` no longer reads `slots[b]` (one past the end) on the full mask. The same fix is in `solver-budget/main.cpp`.
+2. Cost repair caps the streak of failing slot DPs at min(2N, 64) instead of 2N. At N = 500 the old streak made every repair cost 0.1–0.4 s and starved the cost search.
+3. The front-end loop no longer runs the prefix beam or re-repairs the cheapest order each iteration. It runs the cost ILS continuously, restarting from a noisy closure-greedy order every 50 kicks.
+4. The annealing constructors take a deadline, use the saturated-slot filter and skip the EDF oracle for the minimum-deadline candidate. The front end's closure greedy takes a deadline too.
+5. Without a feasible order the front end keeps all but 0.35 s (it previously stopped at TL − 0.6).
+
+**Measured A/B, old vs new build** (one run per instance and seed; 2 runs in parallel on 4 CPUs):
+
+| Set | old valid | new valid | old points | new points |
+|---|---|---|---|---|
+| 9 hardest ultratight × seeds 1–3 | 5/27 | **14/27** | 79.06 | **185.96** |
+| 36 agent1 + 12 tester ultratight, seed 1 | 41/48 | **44/48** | 630.41 | **682.28** |
+| 12 trap / trap2 | 12/12 | 12/12 | 150.95 | 150.91 |
+| 48 tester stress (planted budgets) | 48/48 | 48/48 | 1540.38 | 1540.85 |
+| Evaluator release suite (200) | measurement in progress | | | |
+- On instances valid under both builds, the points difference is within run-to-run noise on every set.
+- On the ultratight set, one instance (`costhard_n200_s1_ut`, seed 1) went from valid to invalid; nine runs went from invalid to valid on the hard set.
+- Max wall time stayed at 4.411 s. The staircase-window instance from the review that took 4.886 s now takes 4.406 s, and annealing starts at 0.28 s there instead of after 1.3 s of constructors.
+- The quick suite (`run_tests.sh quick`) reports 0 failures, and ASan reports nothing on the reproducer `reviews/tests/asan_slotdp_unlock_n100_s2_ut.in`.
+
 ## Known failure
 
-Four ultratight instances still fail on the final build and score 0:
-
-- `mixedhard_n500_s1_ut`
-- `unlock_n500_s1_ut`
-- `unlockhard_n200_s2_ut`
-- `unlockhard_n500_s1_ut`
-
-**Feasibility on these instances varies from run to run.** Across the two benchmark runs, `unlock_n100_s1_ut`, `costhard_n200_s1_ut` and `mixedhard_n500_s1_ut` each passed once and failed once. The cause is the one `solver-budget` identified: the pair bound cannot see chains of forced jobs, so the beam gets little pruning.
-
-The budget on these instances is the cheapest cost that a separate 10 s search could reach. How often the real tests are this tight is unknown.
+Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can still end over budget, and which instances fail varies from run to run because the search is bounded by wall-clock time. In the A/B above, 4 of 48 still failed. The budget on these instances is extreme; how often the real tests are this tight is unknown.
 
 ## Next steps
 
-1. Add a Sidney-style chain term to the cost bound, which would let the beam prune.
-2. Make the feasibility search deterministic, so failures can be reproduced.
-3. Add arc-based or Or-opt-with-reversal moves for the gain- and risk-driven gaps that `solver-local` found.
-4. Re-run all benchmark sets with several seeds before changing the defaults.
+1. Deterministic work budgets (review item P1-4), so failures can be reproduced. Not done yet: it needs calibrated work counters for the cost ILS and SA, with the wall clock kept as a safety net.
+2. A Sidney-style chain term in the cost bound, only if a prefix search is reintroduced.
+3. Or-opt-with-reversal moves for the gain- and risk-driven gaps that `solver-local` found.
+4. A tight-budget family in the evaluator, so the release suite exercises the repair code.
