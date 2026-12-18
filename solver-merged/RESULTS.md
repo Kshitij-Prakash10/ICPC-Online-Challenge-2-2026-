@@ -93,13 +93,41 @@ Raw rows are in `ultratight_merged.csv`; the comparison data for the other solve
 - Max wall time across all these runs was 4.416 s (release suite), against 4.425 s in the tester's runs of the old build. The staircase-window instance from the review that took 4.886 s now takes 4.406 s, and annealing starts at 0.28 s there instead of after 1.3 s of constructors.
 - The quick suite (`run_tests.sh quick`) reports 0 failures, and ASan reports nothing on the reproducer `reviews/tests/asan_slotdp_unlock_n100_s2_ut.in`.
 
+## Deterministic work budgets (`MERGED_DETERMINISTIC=1`)
+
+**What it does.**
+- The inner loops add operation counts to 21 work categories (DP states, block sweeps, annealing proposals, legal moves, EDF calls and so on).
+- With `MERGED_DETERMINISTIC=1`, every deadline in both phases is measured in fitted *work-seconds*: the sum over categories of count × cost per unit. The cutoffs and time split are unchanged.
+- Nothing else in the search depends on the clock, so the same input and seed give the same output.
+- A wall-clock safety stop at TL + 0.15 s (4.55 s) still ends the search if the machine is slower than the reference container. Only a run that reaches it can differ between runs.
+- The contest default is unchanged and still uses the wall clock. The judge's speed is unknown, and a work budget there could either waste time or depend on the safety stop.
+
+**Calibration** (`det_calibration/`):
+- Each category's cost per unit is a small floor (so no loop can run without advancing the clock) plus a non-negative least-squares fit to wall-clock runs: 55 instances at 4.4 s and 2.0 s.
+- The result is then scaled ×1.17, so that the fastest-running instance seen still ends inside the cutoff.
+- On 36 held-out instances, work-seconds ÷ real seconds ranged from 1.07 to 1.64 (median 1.20). A deterministic run therefore takes about 3.4–4.1 s of real time.
+- `fit_weights.py` reproduces the weights in `main.cpp` from the saved dumps.
+
+**Measured:**
+
+| Check | Result |
+|---|---|
+| 24 mixed instances (release, ultratight, trap, stress, staircase), 2 runs each, 2 in parallel | 24/24 byte-identical; real time 3.03–4.48 s |
+| Same 24 again with 4 busy loops on 4 CPUs | 22 reached the safety stop and 8 of them differed; max 4.586 s |
+| Release suite (200), deterministic, run alone | 200 valid, 9240.91 points (−2.65 vs the wall-clock build, 0.03 %); median 3.83 s, max 4.562 s |
+| The 10 release cases that reached the safety stop in that run, rerun alone twice | 10/10 identical, 3.36–3.76 s (the stops came from momentary machine slowdowns) |
+| Release suite (200), default wall-clock mode with the counters compiled in | 200 valid, 9242.56 points vs 9243.56 before the counters (noise level); max 4.421 s |
+| `run_tests.sh quick` | 0 failures |
+
+**Use:** to replay a failure, run with the same seed and `MERGED_DETERMINISTIC=1` on a quiet machine. `MERGED_WORKDUMP=1` prints the counters for recalibration, and `MERGED_TIME_SCALE=<x>` stretches or shrinks the work clock.
+
 ## Known failure
 
-Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can still end over budget, and which instances fail varies from run to run because the search is bounded by wall-clock time. In the A/B above, 4 of 48 still failed. The budget on these instances is extreme; how often the real tests are this tight is unknown.
+Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can still end over budget, and which instances fail varies from run to run because the default search is bounded by wall-clock time (use `MERGED_DETERMINISTIC=1` to replay a run). In the A/B above, 4 of 48 still failed. The budget on these instances is extreme; how often the real tests are this tight is unknown.
 
 ## Next steps
 
-1. Deterministic work budgets (review item P1-4), so failures can be reproduced. Not done yet: it needs calibrated work counters for the cost ILS and SA, with the wall clock kept as a safety net.
+1. Recalibrate the work clock on the judge machine, if its speed becomes known, before considering deterministic mode as the default.
 2. A Sidney-style chain term in the cost bound, only if a prefix search is reintroduced.
 3. Or-opt-with-reversal moves for the gain- and risk-driven gaps that `solver-local` found.
 4. A tight-budget family in the evaluator, so the release suite exercises the repair code.
