@@ -84,10 +84,13 @@ Raw rows are in `ultratight_merged.csv`; the comparison data for the other solve
 | 36 agent1 + 12 tester ultratight, seed 1 | 41/48 | **44/48** | 630.41 | **682.28** |
 | 12 trap / trap2 | 12/12 | 12/12 | 150.95 | 150.91 |
 | 48 tester stress (planted budgets) | 48/48 | 48/48 | 1540.38 | 1540.85 |
-| Evaluator release suite (200) | measurement in progress | | | |
+| Evaluator release suite (200)* | 200/200 | 200/200 | 9242.85 | 9243.56 |
+
+\* The old release figure is the tester's run (`reviews/tests/results/release_per_instance.csv`); the new one was run alone on this build. Per instance: 61 wins, 50 losses, range −0.35 to +0.40, max wall time 4.416 s. Raw A/B rows are in `ab_review_fixes/` (columns: instance, build, seed, valid, points, wall seconds).
+
 - On instances valid under both builds, the points difference is within run-to-run noise on every set.
 - On the ultratight set, one instance (`costhard_n200_s1_ut`, seed 1) went from valid to invalid; nine runs went from invalid to valid on the hard set.
-- Max wall time stayed at 4.411 s. The staircase-window instance from the review that took 4.886 s now takes 4.406 s, and annealing starts at 0.28 s there instead of after 1.3 s of constructors.
+- Max wall time across all these runs was 4.416 s (release suite), against 4.425 s in the tester's runs of the old build. The staircase-window instance from the review that took 4.886 s now takes 4.406 s, and annealing starts at 0.28 s there instead of after 1.3 s of constructors.
 - The quick suite (`run_tests.sh quick`) reports 0 failures, and ASan reports nothing on the reproducer `reviews/tests/asan_slotdp_unlock_n100_s2_ut.in`.
 
 ## Known failure
