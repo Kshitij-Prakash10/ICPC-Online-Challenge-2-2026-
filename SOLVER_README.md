@@ -147,7 +147,7 @@ This is the single comparison unit for every move, cost-saving moves included.
 - On 3,039 completable prefixes, the closure bound never exceeded the cheapest completion.
 - Both sample scores (14.0714859355 and 0.1836316438) are reproduced by the scorer.
 
-No end-to-end solver has been measured yet.
+No end-to-end solver had been measured when this review was written. Measured solvers now exist: see `SOLVER_COMPARISON.md`, `solver-merged/RESULTS.md` and `reviews/`.
 
 ---
 

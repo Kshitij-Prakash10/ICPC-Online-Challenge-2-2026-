@@ -574,7 +574,9 @@ static bool slotDP(Sol& s, vector<int> slots) {
     Dp[0] = 0;
     for (int m = 0; m < F; ++m) {
         if (Dp[m] == LLONG_MAX) continue;
-        int t = __builtin_popcount(m), slot = slots[t];
+        int t = __builtin_popcount(m);
+        if (t >= b) continue;  // full mask: no successor (slots[b] is out of range)
+        int slot = slots[t];
         for (int x = 0; x < b; ++x) {
             if (m >> x & 1) continue;
             if ((pm[x] & m) != pm[x]) continue;

@@ -4,7 +4,7 @@
 // Built from the three agent solvers in this repository:
 //   namespace fb  <- solver-budget/main.cpp  (feasibility front end: window tightening, EDF,
 //                    Smith, admissible pair bound, bound-guided and closure greedy, cost repair
-//                    with block moves + window DP + chosen-slot DP, prefix beam, cost ILS;
+//                    with block moves + window DP + chosen-slot DP, cost ILS;
 //                    exhaustive search for N <= 9)
 //   namespace an  <- solver-anneal/main.cpp  (seed constructors incl. Sidney-style look-ahead,
 //                    cost repair, calibrated simulated annealing on the exact log score)
@@ -315,7 +315,7 @@ static bool greedyConstruct(int variant, bool prune, vector<int>& out, double no
 // ancestor closure A(v), greedily extended by successors that lower the ratio, has the
 // smallest O(A)/W(A); schedule A first (Smith order inside), guarded by the slack filter,
 // the admissible bound and the EDF prefix oracle.
-static bool closureGreedy(bool prune, vector<int>& out, double noise) {
+static bool closureGreedy(bool prune, vector<int>& out, double noise, double deadline = 1e18) {
     vector<int> seq; seq.reserve(N);
     BS placed, target;
     vector<ll> rd = rowDiff0;
@@ -325,6 +325,7 @@ static bool closureGreedy(bool prune, vector<int>& out, double noise) {
     vector<int> ext;
     uniform_real_distribution<double> U(1.0 - noise, 1.0 + noise);
     for (int k = 0; k < N; ++k) {
+        if (elapsed() > deadline) return false;
         int dstar = slackFilter(placed, k, cnt);
         if (dstar < 0) return false;
         if ((target & ~placed).none()) {
@@ -589,7 +590,9 @@ static bool slotDP(Sol& s, vector<int> slots) {
     Dp[0] = 0;
     for (int m = 0; m < F; ++m) {
         if (Dp[m] == LLONG_MAX) continue;
-        int t = __builtin_popcount(m), slot = slots[t];
+        int t = __builtin_popcount(m);
+        if (t >= b) continue;  // full mask: no successor (slots[b] is out of range)
+        int slot = slots[t];
         for (int x = 0; x < b; ++x) {
             if (m >> x & 1) continue;
             if ((pm[x] & m) != pm[x]) continue;
@@ -641,8 +644,10 @@ static void costRepair(Sol& s, double deadline) {
         for (int st = 0; st + 1 < N && elapsed() < deadline; st += max(1, b / 2))
             if (windowDP(s, st, b)) imp = true;
         if (s.C > Bud) {
-            int K = min(N, 13), fails = 0;
-            for (int t = 0; t < 4 * N && fails < 2 * N && s.C > Bud && elapsed() < deadline; ++t) {
+            // Cap the failure streak: at N = 500, 2N consecutive failing 13-slot DPs made each
+            // repair cost 0.1-0.4 s and starved the cost ILS (reviews/FINAL_REVIEW.md 3.1).
+            int K = min(N, 13), fails = 0, maxFails = min(2 * N, 64);
+            for (int t = 0; t < 4 * N && fails < maxFails && s.C > Bud && elapsed() < deadline; ++t) {
                 if (randomSlotDP(s, K)) { imp = true; fails = 0; } else ++fails;
             }
         }
@@ -664,76 +669,6 @@ static bool randomMove(Sol& s, int maxDist) {
     ll dG, dE; edgeDelta(s, fi, fj, fk, dG, dE);
     applySwap(s, fi, fj, fk, fc, dG, dE);
     return true;
-}
-
-// ---------------------------------------------------------------- beam over prefixes
-struct BState { vector<int> seq; BS placed; vector<ll> rd; ll L; ull h; };
-static vector<ull> zob;
-static bool beamSearch(int width, double deadline, int perState) {
-    vector<BState> cur(1);
-    cur[0].placed.reset(); cur[0].rd = rowDiff0; cur[0].L = rootL; cur[0].h = 0;
-    vector<int> cnt;
-    struct Child { ll L; int hiv; int par; int x; ull h; bool needCheck; };
-    vector<Child> pool;
-    for (int k = 0; k < N; ++k) {
-        if (elapsed() > deadline) return false;
-        pool.clear();
-        for (int si = 0; si < (int)cur.size(); ++si) {
-            BState& st = cur[si];
-            int dstar = slackFilter(st.placed, k, cnt);
-            if (dstar < 0) continue;
-            vector<Child> ch;
-            int minHi = INT_MAX;
-            for (int x = 0; x < N; ++x) {
-                if (st.placed[x] || lo[x] > k) continue;
-                if ((anc[x] & st.placed) != anc[x]) continue;
-                minHi = min(minHi, hi[x]);
-            }
-            for (int x = 0; x < N; ++x) {
-                if (st.placed[x] || lo[x] > k || hi[x] > dstar) continue;
-                if ((anc[x] & st.placed) != anc[x]) continue;
-                ll nl = st.L + st.rd[x];
-                if (nl > Bud) continue;
-                ch.push_back({nl, hi[x], si, x, st.h ^ zob[x], hi[x] != minHi});
-            }
-            int keep = min((int)ch.size(), perState);
-            partial_sort(ch.begin(), ch.begin() + keep, ch.end(), [](const Child& a, const Child& b) {
-                if (a.L != b.L) return a.L < b.L;
-                return a.hiv < b.hiv;
-            });
-            for (int t = 0; t < keep; ++t) pool.push_back(ch[t]);
-        }
-        if (pool.empty()) return false;
-        sort(pool.begin(), pool.end(), [](const Child& a, const Child& b) {
-            if (a.L != b.L) return a.L < b.L;
-            if (a.hiv != b.hiv) return a.hiv < b.hiv;
-            return a.x < b.x;
-        });
-        vector<BState> nxt;
-        unordered_set<ull> seen;
-        for (auto& c : pool) {
-            if ((int)nxt.size() >= width) break;
-            if (seen.count(c.h)) continue;  // same executed set, lower L kept (cost dominance)
-            BState ns;
-            ns.seq = cur[c.par].seq; ns.seq.push_back(c.x);
-            if (c.needCheck && !edfComplete(ns.seq, nullptr, 0)) continue;
-            seen.insert(c.h);
-            ns.placed = cur[c.par].placed; ns.placed[c.x] = 1;
-            ns.rd = cur[c.par].rd; ns.L = c.L; ns.h = c.h;
-            for (int y = 0; y < N; ++y) if (!ns.placed[y]) ns.rd[y] -= D[(size_t)y * N + c.x];
-            nxt.push_back(std::move(ns));
-        }
-        if (nxt.empty()) return false;
-        cur.swap(nxt);
-        // EDF(Smith-tie) completion of the most promising prefix every few levels
-        if (k % max(1, N / 16) == 0 && k + 1 < N) {
-            vector<int> full;
-            if (edfComplete(cur[0].seq, &full, 1)) tryOrder(full, "beam-edf-completion");
-            if (best.has) return true;
-        }
-    }
-    for (auto& st : cur) tryOrder(st.seq, "beam");
-    return best.has;
 }
 
 // ---------------------------------------------------------------- score improvement (SA)
@@ -887,8 +822,6 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
         for (int r = 0; r < N; ++r) smithRank[ord[r]] = r;
         tryOrder(ord, "smith");
     }
-    zob.resize(N);
-    for (auto& z : zob) z = rng();
     buildBound();
     if (getenv("SB_SELFTEST")) selfTest();
     auto finish = [&]() {
@@ -914,25 +847,24 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     }
     if (!best.has && cheapest.has) { Sol s; s.load(cheapest.p); costRepair(s, cutoff); }
     if (!best.has || elapsed() < cutoff * 0.2) {
-        if (closureGreedy(true, g, 0)) tryOrder(g, "closure");
-        else if (closureGreedy(false, g, 0)) tryOrder(g, "closure-noprune");
+        if (closureGreedy(true, g, 0, cutoff)) tryOrder(g, "closure");
+        else if (closureGreedy(false, g, 0, cutoff)) tryOrder(g, "closure-noprune");
     }
-    int width = 8, ilsRound = 0;
+    // Cost ILS until feasible or cutoff: kick the cheapest order, repair it, and every 50 kicks
+    // restart from a noisy closure-greedy order (as solver-budget's costmin mode). The beam and
+    // the per-iteration re-repair of `cheapest` were dropped: in the review's runs the beam was
+    // never the first source of a feasible order, and the cap above makes kicks cheap enough
+    // that this loop solved 14/27 hard runs against 4/27 for the old loop.
+    int ilsRound = 0;
     while (!best.has && elapsed() < cutoff && cheapest.has) {
-        { Sol s; s.load(cheapest.p); costRepair(s, cutoff); if (best.has) break; }
-        if (width <= 4096) {
-            double slice = min(cutoff, elapsed() + max(0.1, (cutoff - elapsed()) * 0.2));
-            beamSearch(width, slice, 4);
-            width *= 2;
-            if (best.has) break;
-        }
-        double sliceEnd = min(cutoff, elapsed() + 0.15);
-        while (!best.has && elapsed() < sliceEnd) {
-            Sol t; t.load(cheapest.p);
-            int kicks = 2 + (int)(rng() % (3 + ilsRound % 6));
-            for (int q = 0; q < kicks; ++q) randomMove(t, 1 + (int)(rng() % max(1, N / 4)));
-            costRepair(t, sliceEnd);
-            ++ilsRound;
+        Sol t; t.load(cheapest.p);
+        int kicks = 2 + (int)(rng() % (3 + ilsRound % 6));
+        for (int q = 0; q < kicks; ++q) randomMove(t, 1 + (int)(rng() % max(1, N / 4)));
+        costRepair(t, cutoff);
+        ++ilsRound;
+        if (!best.has && ilsRound % 50 == 0 && elapsed() < cutoff) {
+            vector<int> cg;
+            if (closureGreedy(false, cg, 0.2, cutoff)) { Sol u; u.load(cg); costRepair(u, cutoff); }
         }
     }
     return finish();
@@ -1094,8 +1026,25 @@ static inline double urand() { return (rng() >> 11) * (1.0 / 9007199254740992.0)
 static inline int irand(int n) { return (int)(rng() % (ull)n); }
 
 static double Hest = 1;
-static bool greedyConstruct(int variant, double noise, vector<int>& ord) {
+// Saturated-slot filter (1-based slots, next slot k+1): returns d*, the first deadline whose
+// slots k+1..d* are all needed by agents with hi <= d*; N if none, -1 if already dead.
+static int slackFilter(const vector<char>& placed, int k, vector<int>& cnt) {
+    cnt.assign(N + 1, 0);
+    for (int v = 0; v < N; v++) if (!placed[v]) { if (hi[v] < k + 1) return -1; cnt[hi[v]]++; }
+    int cum = 0;
+    for (int d = k + 1; d <= N; d++) {
+        cum += cnt[d];
+        int sl = d - k - cum;
+        if (sl < 0) return -1;
+        if (sl == 0) return d;
+    }
+    return N;
+}
+
+// deadline: returns false (no seed) once elapsed() passes it, checked every slot.
+static bool greedyConstruct(int variant, double noise, vector<int>& ord, double deadline) {
     ord.clear();
+    vector<int> scnt;
     vector<char> placed(N, 0);
     vector<int> cnt(N);
     for (int v = 0; v < N; v++) cnt[v] = preds[v].size();
@@ -1108,8 +1057,14 @@ static bool greedyConstruct(int variant, double noise, vector<int>& ord) {
     static vector<int> need, need_st; static int stamp = 0;
     need.assign(N, 0); need_st.assign(N, 0); stamp = 0;
     for (int k = 0; k < N; k++) {
+        if (elapsed() > deadline) return false;
+        int dstar = slackFilter(placed, k, scnt);
+        if (dstar < 0) return false;
         cand.clear();
+        int minHi = INT_MAX;
         for (int v = 0; v < N; v++) if (!placed[v] && cnt[v] == 0 && lo[v] <= k + 1 && hi[v] >= k + 1) {
+            minHi = min(minHi, hi[v]);
+            if (hi[v] > dstar) continue;  // would leave a saturated deadline short of a slot
             double key;
             double ratio = (double)O[v] / (double)W[v] * nz[v];
             if (variant == 0) key = ratio;
@@ -1146,7 +1101,9 @@ static bool greedyConstruct(int variant, double noise, vector<int>& ord) {
         for (auto& c : cand) {
             int v = c.second;
             placed[v] = 1;
-            if (edfComplete(placed, k + 1, nullptr)) { ok = true; }
+            // The EDF choice (minimum deadline) keeps a completable prefix completable, so only
+            // other candidates need the oracle.
+            if (hi[v] == minHi || edfComplete(placed, k + 1, nullptr)) { ok = true; }
             if (ok) {
                 ord.push_back(v); Orem -= O[v]; Wrem -= W[v];
                 for (int x : succs[v]) cnt[x]--;
@@ -1517,9 +1474,9 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
     vector<vector<int>> seeds; seeds.push_back(edf);
     for (auto& o : extraSeeds) seeds.push_back(o);
     vector<int> g;
-    if (elapsed() < TL && greedyConstruct(0, 0, g)) seeds.push_back(g);
-    if (elapsed() < TL && greedyConstruct(1, 0, g)) seeds.push_back(g);
-    if (elapsed() < TL && greedyConstruct(2, 0, g)) seeds.push_back(g);
+    if (elapsed() < TL && greedyConstruct(0, 0, g, TL)) seeds.push_back(g);
+    if (elapsed() < TL && greedyConstruct(1, 0, g, TL)) seeds.push_back(g);
+    if (elapsed() < TL && greedyConstruct(2, 0, g, TL)) seeds.push_back(g);
     State cheapest; cheapest.init(edf);
     State startS; bool haveStart = false; Key startKey{-1, -1e300};
     for (auto& o : seeds) {
@@ -1533,7 +1490,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
         State s = cheapest;
         if (res.repairRounds > 0) {
             vector<int> o;
-            if (greedyConstruct(res.repairRounds % 2 ? 2 : 0, 0.05 * (res.repairRounds % 6), o)) s.init(o);
+            if (greedyConstruct(res.repairRounds % 2 ? 2 : 0, 0.05 * (res.repairRounds % 6), o, TL)) s.init(o);
         }
         double slice = min(TL, elapsed() + max(0.3, 0.15 * TL));
         res.repairRounds++;
@@ -1574,9 +1531,10 @@ int main() {
 
     // Phase 1: feasibility front end (also exact for N <= 9)
     fb::FbResult f;
-    // The front end stops early enough to leave the annealing constructors their own window
-    // (they found orders the front end missed in testing, and take ~0.2 s at N = 500).
-    if (!getenv("MERGED_NOFB")) f = fb::run(PROC_START, max(0.0, TL - 0.6));
+    // The front end only runs to its cutoff when it has no feasible order (it returns as soon as
+    // it finds one), and its capped cost ILS is the stronger repair, so it keeps all but 0.35 s.
+    // The annealing constructors and repair then run under hard deadlines in what remains.
+    if (!getenv("MERGED_NOFB")) f = fb::run(PROC_START, max(0.0, TL - 0.35));
     double tFb = sinceStart();
 
     // Candidate check: both independent evaluators must accept, and the budget must hold.
