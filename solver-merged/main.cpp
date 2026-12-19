@@ -11,7 +11,7 @@
 // solver-local/test_moves.cpp remains the reference differential move test.
 //
 // Pipeline:
-//   1. parse once; both namespaces parse the same buffer and share the process clock
+//   1. parse once into a shared Instance; both namespaces copy their model from it and share the clock
 //   2. fb: exact answer for N <= 9; otherwise run the feasibility portfolio until a
 //      budget-feasible order exists (or the cutoff), keeping best-feasible and cheapest
 //   3. an: own constructors + fb's best/cheapest as extra seeds; cost repair if still needed;
@@ -74,14 +74,21 @@ static inline double clockSince(chrono::steady_clock::time_point t0) {
     return workSeconds();
 }
 
-namespace fb {
-typedef bitset<512> BS;
-
-static chrono::steady_clock::time_point T0;
-static inline double elapsed() { return clockSince(T0); }
-
-// ---------------------------------------------------------------- input
-static vector<char> buf;
+// ---------------------------------------------------------------- shared instance
+// The input is parsed once here; both namespaces copy their model from it. Each namespace
+// still builds its own structure and keeps its own independent evaluator.
+struct Instance {
+    int N = 0, M = 0;
+    ll L0 = 0, B = 0;
+    vector<ll> Q, O, W, PO;           // Q in thousandths; O, p_in, p_out
+    vector<int> S, R;                 // N*N thousandths, row-major
+    vector<pair<int,int>> edges;      // 0-based
+    vector<int> lo, hi;               // original windows, 0-based slots
+};
+static Instance g_inst;
+namespace parse {
+static const vector<char>* bufp;
+#define buf (*bufp)
 static size_t bp = 0;
 static inline void skipws() { while (bp < buf.size() && isspace((unsigned char)buf[bp])) ++bp; }
 static ll readInt() {
@@ -106,6 +113,30 @@ static ll readFixed() {  // real -> thousandths (truncating beyond 3 decimals)
     while (nd < 3) { fr *= 10; ++nd; }
     return ip * 1000 + fr;
 }
+
+#undef buf
+static void read(const vector<char>& in, Instance& I) {
+    bufp = &in; bp = 0;
+    I.N = (int)readInt(); I.L0 = readInt(); I.B = readInt();
+    int N = I.N;
+    I.Q.resize(N); I.O.resize(N); I.W.resize(N); I.PO.resize(N);
+    for (int i = 0; i < N; ++i) { I.Q[i] = readFixed(); I.O[i] = readInt(); I.W[i] = readInt(); I.PO[i] = readInt(); }
+    I.S.assign((size_t)N * N, 0); I.R.assign((size_t)N * N, 0);
+    for (size_t t = 0; t < (size_t)N * N; ++t) I.S[t] = (int)readFixed();
+    for (size_t t = 0; t < (size_t)N * N; ++t) I.R[t] = (int)readFixed();
+    I.M = (int)readInt();
+    I.edges.resize(I.M);
+    for (auto& e : I.edges) { e.first = (int)readInt() - 1; e.second = (int)readInt() - 1; }
+    I.lo.resize(N); I.hi.resize(N);
+    for (int i = 0; i < N; ++i) { I.lo[i] = (int)readInt() - 1; I.hi[i] = (int)readInt() - 1; }
+}
+} // namespace parse
+
+namespace fb {
+typedef bitset<512> BS;
+
+static chrono::steady_clock::time_point T0;
+static inline double elapsed() { return clockSince(T0); }
 
 // ---------------------------------------------------------------- instance
 static int N, M;
@@ -852,20 +883,13 @@ struct FbResult { bool exact = false, hasBest = false, hasCheap = false; vector<
 static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     FbResult res;
     T0 = start;
-    buf = g_input; bp = 0;
     if (const char* e = getenv("MERGED_SEED")) rng.seed(strtoull(e, nullptr, 10));
-    N = (int)readInt(); L0 = readInt(); Bud = readInt();
-    Qt.resize(N); O.resize(N); W.resize(N); PO.resize(N);
-    for (int i = 0; i < N; ++i) { Qt[i] = readFixed(); O[i] = readInt(); W[i] = readInt(); PO[i] = readInt(); Qsum += Qt[i]; }
-    Sm.assign((size_t)N * N, 0); Rm.assign((size_t)N * N, 0);
-    for (size_t t = 0; t < (size_t)N * N; ++t) Sm[t] = (int)readFixed();
-    for (size_t t = 0; t < (size_t)N * N; ++t) Rm[t] = (int)readFixed();
-    M = (int)readInt();
-    edges.resize(M);
-    for (auto& e : edges) { e.first = (int)readInt() - 1; e.second = (int)readInt() - 1; }
-    lo0.resize(N); hi0.resize(N);
-    for (int i = 0; i < N; ++i) { lo0[i] = (int)readInt() - 1; hi0[i] = (int)readInt() - 1; }
-    vector<char>().swap(buf);
+    const Instance& I = g_inst;
+    N = I.N; L0 = I.L0; Bud = I.B; M = I.M;
+    Qt = I.Q; O = I.O; W = I.W; PO = I.PO;
+    for (int i = 0; i < N; ++i) Qsum += Qt[i];
+    Sm = I.S; Rm = I.R; edges = I.edges;
+    lo0 = I.lo; hi0 = I.hi;
     if (!buildStructure()) {
         if (getenv("SB_LOG") || getenv("MERGED_LOG")) fprintf(stderr, "SB structure_infeasible\n");
         return res;
@@ -943,37 +967,6 @@ static vector<int> lo0, hi0, lo, hi; // 1-based positions; lo/hi tightened
 static vector<vector<int>> preds, succs;
 static vector<bitset<512>> anc, desc_;
 static vector<int> topo;
-
-static vector<char> buf;
-static size_t bp = 0;
-static bool tok(const char*& s, size_t& len) {
-    while (bp < buf.size() && (unsigned char)buf[bp] <= ' ') bp++;
-    if (bp >= buf.size()) return false;
-    s = &buf[bp];
-    size_t st = bp;
-    while (bp < buf.size() && (unsigned char)buf[bp] > ' ') bp++;
-    len = bp - st;
-    return true;
-}
-static ll readInt() {
-    const char* s; size_t len;
-    if (!tok(s, len)) return 0;
-    ll v = 0; bool neg = false; size_t i = 0;
-    if (len && s[0] == '-') { neg = true; i = 1; }
-    for (; i < len; i++) v = v * 10 + (s[i] - '0');
-    return neg ? -v : v;
-}
-static ll readMilli() { // real with <=3 decimals -> thousandths
-    const char* s; size_t len;
-    if (!tok(s, len)) return 0;
-    ll ip = 0, fp = 0; int fd = 0; size_t i = 0;
-    for (; i < len && s[i] != '.'; i++) ip = ip * 10 + (s[i] - '0');
-    if (i < len && s[i] == '.') {
-        for (i++; i < len; i++) if (fd < 3) { fp = fp * 10 + (s[i] - '0'); fd++; }
-    }
-    while (fd < 3) { fp *= 10; fd++; }
-    return ip * 1000 + fp;
-}
 
 static inline int Sv(int u, int v) { return (u < 0 || v < 0) ? 0 : Sm[u * N + v]; }
 static inline int Rv(int u, int v) { return (u < 0 || v < 0) ? 0 : Rm[u * N + v]; }
@@ -1511,18 +1504,13 @@ static void selfTest(const vector<int>& start) {
 struct AnResult { bool feasible = false; vector<int> ord; int repairRounds = 0; double tStart2 = -1; };
 static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
     AnResult res;
-    buf = g_input; bp = 0;
-    N = (int)readInt(); L0 = readInt(); B = readInt();
-    Qk.resize(N); O.resize(N); W.resize(N); Pout.resize(N); Qsum = 0;
-    for (int i = 0; i < N; i++) { Qk[i] = readMilli(); O[i] = readInt(); W[i] = readInt(); Pout[i] = readInt(); Qsum += Qk[i]; }
-    Sm.assign((size_t)N * N, 0); Rm.assign((size_t)N * N, 0);
-    for (size_t i = 0; i < (size_t)N * N; i++) Sm[i] = (int)readMilli();
-    for (size_t i = 0; i < (size_t)N * N; i++) Rm[i] = (int)readMilli();
-    int M = (int)readInt(); edges.resize(M);
-    for (auto& e : edges) { e.first = (int)readInt() - 1; e.second = (int)readInt() - 1; }
+    const Instance& I = g_inst;
+    N = I.N; L0 = I.L0; B = I.B;
+    Qk = I.Q; O = I.O; W = I.W; Pout = I.PO;
+    Qsum = 0; for (int i = 0; i < N; i++) Qsum += Qk[i];
+    Sm = I.S; Rm = I.R; edges = I.edges;
     lo0.resize(N); hi0.resize(N);
-    for (int i = 0; i < N; i++) { lo0[i] = (int)readInt(); hi0[i] = (int)readInt(); }
-    vector<char>().swap(buf);
+    for (int i = 0; i < N; i++) { lo0[i] = I.lo[i] + 1; hi0[i] = I.hi[i] + 1; }  // 1-based here
     const char* ev;
     string mode = DEFAULT_MODE; if ((ev = getenv("ANNEAL_MODE"))) mode = ev;
     ull seed = 20260; if ((ev = getenv("MERGED_SEED"))) seed = strtoull(ev, nullptr, 10);
@@ -1595,13 +1583,11 @@ int main() {
         g_hardWall = TL + 0.15;
         if (const char* e = getenv("MERGED_HARD_WALL")) g_hardWall = atof(e);
     }
-    WKC(17, 8 * g_input.size());  // both namespaces parse the whole input
+    WKC(17, 8 * g_input.size());  // parsing (charge kept from when both namespaces parsed it)
     bool noImprove = getenv("SB_NOIMPROVE") != nullptr;  // feasibility phase only (test harness)
-    int n = 0;
-    {   // peek N
-        size_t i = 0; while (i < g_input.size() && isspace((unsigned char)g_input[i])) ++i;
-        while (i < g_input.size() && isdigit((unsigned char)g_input[i])) n = n * 10 + (g_input[i++] - '0');
-    }
+    parse::read(g_input, g_inst);
+    vector<char>().swap(g_input);
+    int n = g_inst.N;
     if (n <= 0) { printf("\n"); return 0; }
     if (n == 1) { printf("1\n"); return 0; }
     for (int c = 0; c < WK_NCAT; ++c) g_w[c] = DET_PS[c] + DET_PS_N[c] * (ull)n / 500;
