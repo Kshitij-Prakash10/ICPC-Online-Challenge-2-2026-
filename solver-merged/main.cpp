@@ -1180,9 +1180,10 @@ struct State {
     }
 };
 
-enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_N };
-static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp"};
-struct Mv { int type; int a, len, t; ll dC, dG, dE; }; // type 0: block (a,len)->start t; type 1: swap(a,t)
+enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_REV, OP_N };
+static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev"};
+// type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
+struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 
 static bool evalBlock(const State& s, int a, int len, int t, Mv& mv) {
     mv.type = 0; mv.a = a; mv.len = len; mv.t = t;
@@ -1244,11 +1245,69 @@ static bool evalSwap(const State& s, int i, int j, Mv& mv) {
     WKC(WK_LEGAL, 1);
     return true;
 }
+// Or-opt with reversal: move block [a, a+len) to start at t (t == a: in place) and reverse it.
+// Illegal if any block member is an ancestor of a later member, or a window or an exterior
+// precedence breaks.
+static bool evalRev(const State& s, int a, int len, int t, Mv& mv) {
+    mv.type = 2; mv.a = a; mv.len = len; mv.t = t;
+    if (len < 2 || t < 0 || t + len > N || a < 0 || a + len > N) return false;
+    WKC(WK_MOVE_SCAN, len * len + (t < a ? a - t : t - a));
+    const int* o = s.ord.data();
+    ll OA = 0, WA = 0, dInt = 0, gInt = 0, eInt = 0;
+    for (int k = 0; k < len; k++) {
+        int x = o[a + k], slot = t + (len - 1 - k) + 1;   // 1-based slot after the move
+        if (slot < lo0[x] || slot > hi0[x]) return false;
+        OA += O[x]; WA += W[x];
+    }
+    for (int i = 0; i < len; i++) for (int j = i + 1; j < len; j++) {
+        int xi = o[a + i], xj = o[a + j];
+        if (anc[xj][xi]) return false;                   // xi must stay before xj
+        dInt += O[xj] * W[xi] - O[xi] * W[xj];
+    }
+    for (int k = 0; k + 1 < len; k++) {
+        int u = o[a + k], v = o[a + k + 1];
+        gInt += (ll)Sv(v, u) - Sv(u, v); eInt += (ll)Rv(v, u) - Rv(u, v);
+    }
+    ll ext = 0, sO = 0, sW = 0;
+    if (t < a) {
+        bitset<512> u; for (int k = 0; k < len; k++) u |= anc[o[a + k]];
+        for (int p = t; p < a; p++) {
+            int m = o[p];
+            if (u[m] || p + len + 1 > hi0[m]) return false;
+            sO += O[m]; sW += W[m];
+        }
+        ext = OA * sW - sO * WA;
+    } else if (t > a) {
+        bitset<512> u; for (int k = 0; k < len; k++) u |= desc_[o[a + k]];
+        for (int p = a + len; p < t + len; p++) {
+            int m = o[p];
+            if (u[m] || p - len + 1 < lo0[m]) return false;
+            sO += O[m]; sW += W[m];
+        }
+        ext = sO * WA - OA * sW;
+    }
+    mv.dC = ext + dInt;
+    int prv = a > 0 ? o[a - 1] : -1, nxt = a + len < N ? o[a + len] : -1;
+    int a0 = o[a], ae = o[a + len - 1];
+    if (t == a) {
+        mv.dG = (ll)-Sv(prv, a0) - Sv(ae, nxt) + Sv(prv, ae) + Sv(a0, nxt) + gInt;
+        mv.dE = (ll)-Rv(prv, a0) - Rv(ae, nxt) + Rv(prv, ae) + Rv(a0, nxt) + eInt;
+    } else {
+        int c, d;
+        if (t < a) { c = t > 0 ? o[t - 1] : -1; d = o[t]; }
+        else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
+        mv.dG = (ll)-Sv(prv, a0) - Sv(ae, nxt) + Sv(prv, nxt) - Sv(c, d) + Sv(c, ae) + Sv(a0, d) + gInt;
+        mv.dE = (ll)-Rv(prv, a0) - Rv(ae, nxt) + Rv(prv, nxt) - Rv(c, d) + Rv(c, ae) + Rv(a0, d) + eInt;
+    }
+    WKC(WK_LEGAL, 1);
+    return true;
+}
 static void applyRaw(vector<int>& ord, const Mv& mv) {
     if (mv.type == 1) { swap(ord[mv.a], ord[mv.t]); return; }
     int a = mv.a, len = mv.len, t = mv.t;
     if (t < a) rotate(ord.begin() + t, ord.begin() + a, ord.begin() + a + len);
-    else rotate(ord.begin() + a, ord.begin() + a + len, ord.begin() + t + len);
+    else if (t > a) rotate(ord.begin() + a, ord.begin() + a + len, ord.begin() + t + len);
+    if (mv.type == 2) reverse(ord.begin() + t, ord.begin() + t + len);
 }
 static void applyMove(State& s, const Mv& mv) {
     WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
@@ -1263,9 +1322,10 @@ static void applyMove(State& s, const Mv& mv) {
 }
 
 static vector<vector<int>> nbSucc; // top successors by static weight among legal arcs
+static vector<vector<int>> nbPred; // top predecessors by the same weight (incoming lists)
 static void buildNeighbours() {
-    WKC(0, 4 * N * N);
-    nbSucc.assign(N, {});
+    WKC(0, 8 * N * N);
+    nbSucc.assign(N, {}); nbPred.assign(N, {});
     const int K = 10;
     for (int i = 0; i < N; i++) {
         vector<pair<double,int>> v;
@@ -1280,9 +1340,22 @@ static void buildNeighbours() {
         partial_sort(v.begin(), v.begin() + k, v.end());
         for (int q = 0; q < k; q++) nbSucc[i].push_back(v[q].second);
     }
+    for (int j = 0; j < N; j++) {
+        vector<pair<double,int>> v;
+        for (int i = 0; i < N; i++) if (i != j) {
+            if (anc[i][j]) continue;
+            if ((desc_[i] & anc[j]).any()) continue;
+            if (lo[j] > hi[i] + 1 || lo[i] + 1 > hi[j]) continue;
+            double w = Sm[i * N + j] / Hest - 0.002 * Rm[i * N + j] / 1000.0;
+            v.push_back({-w, i});
+        }
+        int k = min((int)v.size(), K);
+        partial_sort(v.begin(), v.begin() + k, v.end());
+        for (int q = 0; q < k; q++) nbPred[j].push_back(v[q].second);
+    }
 }
 
-static double opW[OP_N] = {0.15, 0.30, 0.20, 0.20, 0.15};
+static double opW[OP_N] = {0.14, 0.27, 0.18, 0.20, 0.13, 0.08};
 static int pickOp() {
     double r = urand(), acc = 0;
     for (int k = 0; k < OP_N; k++) { acc += opW[k]; if (r < acc) return k; }
@@ -1309,9 +1382,16 @@ static bool propose(const State& s, int op, Mv& mv) {
         return evalBlock(s, a, len, t, mv);
     }
     case OP_ARC: {
-        int x = irand(N);
-        if (nbSucc[x].empty()) return false;
-        int y = nbSucc[x][irand(nbSucc[x].size())];
+        int x, y;   // try to make y follow x directly; half from outgoing, half from incoming lists
+        if (urand() < 0.5) {
+            x = irand(N);
+            if (nbSucc[x].empty()) return false;
+            y = nbSucc[x][irand(nbSucc[x].size())];
+        } else {
+            y = irand(N);
+            if (nbPred[y].empty()) return false;
+            x = nbPred[y][irand(nbPred[y].size())];
+        }
         int px = s.pos[x], py = s.pos[y];
         if (py == px + 1) return false;
         int len = 1 + (urand() < 0.4 ? irand(3) : 0);
@@ -1332,6 +1412,18 @@ static bool propose(const State& s, int op, Mv& mv) {
                 return evalBlock(s, px - len + 1, len, py, mv);
             }
         }
+    }
+    case OP_REV: {
+        int len = 2 + irand(3);
+        if (len > N) return false;
+        int a = irand(N - len + 1), t = a;
+        if (urand() >= 0.3) {
+            int d = randDist();
+            t = urand() < 0.5 ? a - d : a + d;
+            if (t < 0 || t + len > N) t = (t < 0) ? a + d : a - d;
+            if (t < 0 || t + len > N) return false;
+        }
+        return evalRev(s, a, len, t, mv);
     }
     case OP_SWP: {
         if (N < 3) return false;
@@ -1481,6 +1573,7 @@ static void selfTest(const vector<int>& start) {
         if (mv.type < 0) continue;
         if (mv.type == 0 && (mv.t == mv.a || mv.t < 0 || mv.t + mv.len > N || mv.a < 0 || mv.a + mv.len > N)) continue;
         if (mv.type == 1 && (mv.t < mv.a + 2 || mv.t >= N)) continue;
+        if (mv.type == 2 && (mv.len < 2 || mv.t < 0 || mv.t + mv.len > N || mv.a < 0 || mv.a + mv.len > N)) continue;
         vector<int> o2 = s.ord; applyRaw(o2, mv);
         Eval e = evaluate(o2);
         if (lg) {
@@ -1495,8 +1588,8 @@ static void selfTest(const vector<int>& start) {
             if (e.structOk) { if (badIll < 5) fprintf(stderr, "FALSE-ILLEGAL op=%s a=%d len=%d t=%d\n", OPNAME[op], mv.a, mv.len, mv.t); badIll++; }
         }
     }
-    fprintf(stderr, "selftest N=%d legal=%lld illegal=%lld delta_mismatch=%lld false_illegal=%lld [adj %lld ins %lld blk %lld arc %lld swp %lld]\n",
-            N, nLegal, nIll, bad, badIll, byop[0], byop[1], byop[2], byop[3], byop[4]);
+    fprintf(stderr, "selftest N=%d legal=%lld illegal=%lld delta_mismatch=%lld false_illegal=%lld [adj %lld ins %lld blk %lld arc %lld swp %lld rev %lld]\n",
+            N, nLegal, nIll, bad, badIll, byop[0], byop[1], byop[2], byop[3], byop[4], byop[5]);
 }
 
 // ---------------------------------------------------------------- main
