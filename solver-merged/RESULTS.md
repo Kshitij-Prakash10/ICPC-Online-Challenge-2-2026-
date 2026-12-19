@@ -7,10 +7,11 @@
   - Bound-guided and closure greedy constructions.
   - Cost repair: block moves, a 12-wide window DP and a DP over chosen slots.
   - A cost iterated local search with noisy closure-greedy restarts (the prefix beam was removed after the review; see below).
+- **Shared input:** the input is parsed once into an `Instance` that both namespaces copy.
   - Exhaustive search for N ≤ 9.
 - **`namespace an`** (from `solver-anneal/`): the score phase.
   - Its own constructors, including the Sidney-style look-ahead, which receive fb's best and cheapest orders as extra seeds.
-  - Calibrated simulated annealing on the exact log score under the hard budget.
+  - Calibrated simulated annealing on the exact log score under the hard budget, with adjacent, insertion, block, arc (outgoing and incoming neighbour lists), swap and reversed-block moves.
 - **Output:** the best order that both namespaces' independent evaluators accept. If no order fits the budget, it prints the cheapest structurally valid order, which scores 0, and says so on stderr.
 
 **Timing:**
@@ -121,6 +122,57 @@ Raw rows are in `ultratight_merged.csv`; the comparison data for the other solve
 
 **Use:** to replay a failure, run with the same seed and `MERGED_DETERMINISTIC=1` on a quiet machine. `MERGED_WORKDUMP=1` prints the counters for recalibration, and `MERGED_TIME_SCALE=<x>` stretches or shrinks the work clock.
 
+## P2 items from the review
+
+**P2-3: one shared parse (done).**
+- The input is parsed once into a shared `Instance`, and both namespaces copy their model from it.
+- Each namespace still builds its own structure and keeps its own independent evaluator.
+- Check: in deterministic mode with seed 7, outputs were byte-identical to the previous build on 30 instances (`ab_p2/shared_parse_identical.txt`).
+- All 48 whitespace and edge-case inputs from the tester stayed valid.
+
+**P2-2: Or-opt with reversal and incoming neighbour lists in the annealing phase (done).**
+- **New move `rev`:** moves a block of 2–4 agents, in place or to a random distance, and reverses its order. It is rejected when one member of the block is an ancestor of a later member, or when a window or an exterior precedence would break. The cost, gain and risk deltas are computed exactly.
+- **Arc moves:** half now pick a target agent and one of its 10 best predecessors (new `nbPred` lists), instead of always starting from a successor list.
+- **Self-test** (`ANNEAL_SELFTEST`, 9 instances, N = 9–500, under ASan/UBSan): 0 delta mismatches and 0 legal moves wrongly rejected, with 3,802–35,328 legal `rev` moves checked per instance.
+- **A/B against the previous build:** release gain and risk families, N = 30–500, 10 instances per size, 3 seeds, one run each (`ab_p2/`):
+
+| Group | Mean change per test | Wins / losses |
+|---|---|---|
+| All 240 paired runs | −0.002 ± 0.006 | 99 / 81 |
+| risk, N = 500 | **+0.042 ± 0.015** | 22 / 8 |
+| gain, N = 160 | −0.027 ± 0.022 (vs the mean of two baseline runs) | |
+| gain, N = 80 | −0.026 ± 0.026 (vs the mean of two baseline runs) | |
+| N = 30 (both families) | 0 (the exact path decides) | |
+
+  - Two runs of the *unchanged* build differed by −0.019 and −0.027 per test on the gain groups, so those dips are noise.
+  - Risk N = 500, the family where the tester found the gap to the planted order, is the only group that moved by more than two standard errors.
+  - An ablation (successor/predecessor lists only, or the reversal only) was weaker on risk N = 500 than the two together (+0.022 and +0.014).
+
+**P2-4: ultratight budgets from an independent source (done).**
+- `reviews/tests/make_indep_tight.py` builds 16 instances whose budgets were certified by `solver-local`, from generators that are not the ones the merged solver was tuned on.
+- The set and its rebuild command are in `reviews/tests/indep_tight/`.
+
+| Solver | Runs | Valid | Points per run |
+|---|---|---|---|
+| merged, final | 48 (3 seeds) | 45 | 24.70 |
+| merged, before P2 | 48 | 45 | 24.73 |
+| merged, as shipped before the review | 48 | 45 | 24.74 |
+| solver-anneal | 16 | 15 | 24.66 |
+| solver-budget | 16 | 15 | 24.32 |
+| solver-local (4.4 s) | 16 | 13 | 22.80 |
+| solver-path | 16 | 13 | 21.91 |
+| solver-budget costmin | 16 | 15 | 14.95 |
+
+  - Every merged build fails only `stress_deepunlock_n500_s7`, whose budget is its planted cost. No solver in the repository solves it in 4.4 s; `solver-local` needed its 15 s certification run.
+  - The P0/P1 fixes make no difference on this set. Their gains on the earlier ultratight set therefore came from budgets set by the front end's own search, as the review suspected. The fixes cost nothing here either.
+  - Deep hub chains with bad Smith ratios at the planted budget (`deepunlock`) are the clearest remaining feasibility target.
+
+**P2-1: Sidney chain term in the cost bound (not done).**
+- The review recommended it only if the prefix beam was kept. The beam was removed in P1-2.
+- The bound's remaining users are the exhaustive N ≤ 9 search, already optimal on every oracle test, and the pruning in two constructors. Neither has a measured gap that a stronger bound would close.
+
+**Release suite (200) on the final build:** measurement in progress.
+
 ## Known failure
 
 Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can still end over budget, and which instances fail varies from run to run because the default search is bounded by wall-clock time (use `MERGED_DETERMINISTIC=1` to replay a run). In the A/B above, 4 of 48 still failed. The budget on these instances is extreme; how often the real tests are this tight is unknown.
@@ -129,5 +181,5 @@ Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can st
 
 1. Recalibrate the work clock on the judge machine, if its speed becomes known, before considering deterministic mode as the default.
 2. A Sidney-style chain term in the cost bound, only if a prefix search is reintroduced.
-3. Or-opt-with-reversal moves for the gain- and risk-driven gaps that `solver-local` found.
+3. Feasibility on `deepunlock`-style hub chains at the planted budget (`reviews/tests/indep_tight/`).
 4. A tight-budget family in the evaluator, so the release suite exercises the repair code.

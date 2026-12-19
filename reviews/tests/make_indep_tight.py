@@ -11,6 +11,10 @@ The instance keeps the lowest certified budget. This removes the bias of budgets
 merged solver's own front end (reviews/FINAL_REVIEW.md, P2-4): the certifier is solver-local
 (an independent code base), and the generators are not the ones the merged solver was tuned on.
 Writes OUT_DIR/<name>_it.in and appends one line per instance to OUT_DIR/budgets.tsv.
+
+The certification is time-limited, so rerunning it can give other budgets. To rebuild the exact
+committed set from its budgets (the generators are seeded):
+    make_indep_tight.py --rebuild BUDGETS_TSV OUT_DIR
 """
 import os, subprocess, sys
 
@@ -42,8 +46,21 @@ def certified(local, scorer, path, cutoff):
     os.remove(op)
     return "valid: yes" in r
 
+def rebuild(tsv, outdir):
+    os.makedirs(outdir, exist_ok=True)
+    for line in open(tsv):
+        name, b0, b, _ = line.rstrip("\n").split("\t")
+        kind, fam, n, seed = name.split("_")
+        base = gen(kind, fam, int(n[1:]), int(seed[1:]))
+        assert int(base.split()[2]) == int(b0), f"{name}: generator output changed"
+        with open(os.path.join(outdir, name + "_it.in"), "w") as f:
+            f.write(with_budget(base, int(b)))
+        print(name, b)
+
 def main():
     args = sys.argv[1:]
+    if args and args[0] == "--rebuild":
+        rebuild(args[1], args[2]); return
     cutoff = 15.0
     if "--cutoff" in args:
         i = args.index("--cutoff"); cutoff = float(args[i + 1]); del args[i:i + 2]
