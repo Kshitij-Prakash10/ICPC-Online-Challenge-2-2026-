@@ -171,7 +171,7 @@ Raw rows are in `ultratight_merged.csv`; the comparison data for the other solve
 - The review recommended it only if the prefix beam was kept. The beam was removed in P1-2.
 - The bound's remaining users are the exhaustive N ≤ 9 search, already optimal on every oracle test, and the pruning in two constructors. Neither has a measured gap that a stronger bound would close.
 
-**Release suite (200) on the final build:** measurement in progress.
+**Release suite (200) on the final build:** 200 valid, 9242.53 points, against 9242.56 for the build before P2. By family: risk +0.25, gain +0.05, cost −0.01, mixed −0.31; all within run-to-run noise. Max wall time 4.418 s. Raw: `ab_p2/release_final.json`.
 
 ## Known failure
 
