@@ -1,0 +1,62 @@
+--- a/solver-merged/main.cpp	2026-12-20 19:32:56.804372548 +0000
++++ b/solver-merged/main.cpp	2026-12-20 19:32:56.805585477 +0000
+@@ -858,11 +858,22 @@
+ 
+ static long long g_slotCalls = 0, g_slotWins = 0;
+ static int g_vns = 1;    // adaptive kick schedule of the cost ILS (see fb::run); FB_VNS=0: baseline kicks
+-static void costRepair(Sol& s, double deadline) {
++// ref (optional): the repaired order the caller kicked. A window whose 12 agents and slots are
++// identical to ref's has the same exact optimum (windowDP ignores the exterior), and ref left
++// costRepair window-DP optimal, so in the first round such windows are skipped (FB_INCR=1).
++static int g_incr = 0;
++static long long g_wdpSkipped = 0, g_wdpRun = 0;
++static void costRepair(Sol& s, double deadline, const vector<int>* ref = nullptr) {
+     for (int round = 0; round < 50 && elapsed() < deadline; ++round) {
+         bool imp = costDescent(s, deadline);
+         int b = N <= 12 ? N : 12;
+         for (int st = 0; st + 1 < N && elapsed() < deadline; st += max(1, b / 2)) {
++            if (g_incr && ref && round == 0) {
++                int e = min(N, st + b);
++                WKC(WK_LOAD, e - st);
++                if (equal(s.p.begin() + st, s.p.begin() + e, ref->begin() + st)) { ++g_wdpSkipped; continue; }
++            }
++            ++g_wdpRun;
+             if (windowDP(s, st, b)) imp = true;
+         }
+         if (s.C > Bud) {
+@@ -1070,6 +1081,7 @@
+     if (getenv("FB_COSTMIN")) g_costmin = g_stats = 1;
+     if (const char* e = getenv("FB_CG")) g_cgMode = atoi(e);
+     if (const char* e = getenv("FB_VNS")) g_vns = atoi(e);
++    if (const char* e = getenv("FB_INCR")) g_incr = atoi(e);
+     const Instance& I = g_inst;
+     N = I.N; L0 = I.L0; Bud = I.B; M = I.M;
+     Qt = I.Q; O = I.O; W = I.W; PO = I.PO;
+@@ -1155,12 +1167,14 @@
+     // a new cheapest order. In the baseline loop (FB_VNS=0) 93-99 % of rounds on the stuck
+     // ultratight instances returned to the incumbent (experiments/advanced-feasibility/REPORT.md).
+     int vnsK = 2;
++    vector<int> kbase;
+     while (!best.has && elapsed() < cutoff && cheapest.has) {
+         Sol t; t.load(cheapest.p);
++        kbase = cheapest.p;
+         int kicks = g_vns ? vnsK + (int)(rng() % 3) : 2 + (int)(rng() % (3 + ilsRound % 6));
+         for (int q = 0; q < kicks; ++q) randomMove(t, 1 + (int)(rng() % max(1, N / 4)));
+         ll before = cheapest.C;
+-        costRepair(t, cutoff);
++        costRepair(t, cutoff, &kbase);
+         if (g_vns) {
+             if (cheapest.C < before) vnsK = 2;
+             else if (t.C == before) vnsK = min(vnsK + 2, max(4, N / 4));
+@@ -1177,9 +1191,9 @@
+         }
+     }
+     if (g_trace || g_stats)
+-        fprintf(stderr, "FBSTATS ils_rounds=%d ils_time=%.3f distinct_minima=%zu returns_to_cheapest=%lld flows=%lld sidney_steps=%lld slot_calls=%lld slot_wins=%lld cheapest_excess=%.5f%%\n",
++        fprintf(stderr, "FBSTATS ils_rounds=%d ils_time=%.3f distinct_minima=%zu returns_to_cheapest=%lld flows=%lld sidney_steps=%lld slot_calls=%lld slot_wins=%lld wdp_run=%lld wdp_skipped=%lld cheapest_excess=%.5f%%\n",
+                 ilsRound, elapsed() - tIls0, minima.size(), sameMin, g_flowCalls, g_sidneyImproved,
+-                g_slotCalls, g_slotWins, cheapest.has ? 100.0 * (cheapest.C - Bud) / Bud : 99.0);
++                g_slotCalls, g_slotWins, g_wdpRun, g_wdpSkipped, cheapest.has ? 100.0 * (cheapest.C - Bud) / Bud : 99.0);
+     if (g_costmin) {  // probe: cheapest cost at the cutoff and first time it reached B, then stop
+         fprintf(stderr, "COSTMIN excess=%.6f t_reach_B=%.4f end=%.3f\n", cheapest.has ? 100.0 * (cheapest.C - Bud) / Bud : 99.0, g_tReachB, elapsed());
+         exit(0);

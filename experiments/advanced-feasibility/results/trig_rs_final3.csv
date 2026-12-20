@@ -1,0 +1,13 @@
+label,instance,seed,valid,points,cost,budget,excess_pct,wall_s,first_feasible_t,src,fb_end,rc,reason
+final3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,4,yes,18.7755671629,53662168878,53662506775,-0.00063,4.403,1.9230,repair,1.923,0,
+final3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,5,no,0.0000000000,53732041896,53662506775,0.12958,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,6,no,0.0000000000,53727328712,53662506775,0.12080,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,7,yes,18.8999929409,53662483550,53662506775,-0.00004,4.403,1.6529,repair,1.653,0,
+final3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,8,no,0.0000000000,53673866255,53662506775,0.02117,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,9,no,0.0000000000,53722404336,53662506775,0.11162,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,4,no,0.0000000000,200519425535,200203406003,0.15785,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,5,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,6,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,7,no,0.0000000000,200519425535,200203406003,0.15785,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,8,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+final3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,9,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded

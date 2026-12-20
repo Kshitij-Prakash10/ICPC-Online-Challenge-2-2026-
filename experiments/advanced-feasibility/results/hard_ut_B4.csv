@@ -1,0 +1,34 @@
+label,instance,seed,valid,points,cost,budget,excess_pct,wall_s,first_feasible_t,src,fb_end,rc,reason
+B4,/tmp/af/corpus/ut/costhard_n200_s1_ut.in,1,no,0.0000000000,53558299817,53558287576,0.00002,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/costhard_n200_s1_ut.in,2,no,0.0000000000,53558299817,53558287576,0.00002,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/costhard_n200_s1_ut.in,3,yes,3.5133842375,53558287576,53558287576,0.00000,4.402,3.3520,repair,3.352,0,
+B4,/tmp/af/corpus/ut/costhard_n500_s1_ut.in,1,yes,11.7253159223,48345846322,48345846322,0.00000,4.402,0.0939,repair,0.094,0,
+B4,/tmp/af/corpus/ut/costhard_n500_s1_ut.in,2,yes,11.7253159223,48345846322,48345846322,0.00000,4.402,0.0770,repair,0.077,0,
+B4,/tmp/af/corpus/ut/costhard_n500_s1_ut.in,3,yes,11.7269735865,48345846322,48345846322,0.00000,4.402,0.0635,repair,0.064,0,
+B4,/tmp/af/corpus/ut/mixedhard_n500_s1_ut.in,1,yes,15.1540437241,53481772894,53481772894,0.00000,4.403,0.7331,repair,0.733,0,
+B4,/tmp/af/corpus/ut/mixedhard_n500_s1_ut.in,2,yes,15.1540437241,53481772894,53481772894,0.00000,4.403,0.7420,repair,0.742,0,
+B4,/tmp/af/corpus/ut/mixedhard_n500_s1_ut.in,3,yes,15.1540437241,53481772894,53481772894,0.00000,4.402,1.7040,repair,1.704,0,
+B4,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,1,no,0.0000000000,53912020796,53662506775,0.46497,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,2,no,0.0000000000,53882249081,53662506775,0.40949,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,3,no,0.0000000000,53912020796,53662506775,0.46497,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/tester_rand_n500_s1_ut.in,1,no,0.0000000000,562627432328,561957596725,0.11920,4.404,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/tester_rand_n500_s1_ut.in,2,no,0.0000000000,564400171200,561957596725,0.43465,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/tester_rand_n500_s1_ut.in,3,no,0.0000000000,563776451020,561957596725,0.32366,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/unlock_n100_s1_ut.in,1,yes,13.9876990635,37555182536,37555182536,0.00000,4.403,2.1291,repair,2.129,0,
+B4,/tmp/af/corpus/ut/unlock_n100_s1_ut.in,2,yes,13.9876990635,37555182536,37555182536,0.00000,4.402,0.1690,repair,0.169,0,
+B4,/tmp/af/corpus/ut/unlock_n100_s1_ut.in,3,yes,13.9876990635,37555182536,37555182536,0.00000,4.402,0.2238,repair,0.224,0,
+B4,/tmp/af/corpus/ut/unlock_n200_s1_ut.in,1,yes,14.8893717668,209649940050,209658698220,-0.00418,4.403,3.4201,repair,3.420,0,
+B4,/tmp/af/corpus/ut/unlock_n200_s1_ut.in,2,yes,14.8680569865,209628897982,209658698220,-0.01421,4.402,0.2227,repair,0.223,0,
+B4,/tmp/af/corpus/ut/unlock_n200_s1_ut.in,3,yes,14.8843679197,209655761099,209658698220,-0.00140,4.403,3.2585,repair,3.259,0,
+B4,/tmp/af/corpus/ut/unlock_n500_s1_ut.in,1,yes,4.8084312335,1388300624002,1388301259768,-0.00005,4.404,0.3388,repair,0.350,0,
+B4,/tmp/af/corpus/ut/unlock_n500_s1_ut.in,2,yes,4.6626754766,1388301196041,1388301259768,-0.00000,4.404,0.4185,repair,0.419,0,
+B4,/tmp/af/corpus/ut/unlock_n500_s1_ut.in,3,yes,4.5085601781,1388301236077,1388301259768,-0.00000,4.404,0.6769,repair,0.677,0,
+B4,/tmp/af/corpus/ut/unlock_n500_s3_ut.in,1,yes,14.0117025956,1305182305590,1305216864335,-0.00265,4.404,1.5842,repair,1.584,0,
+B4,/tmp/af/corpus/ut/unlock_n500_s3_ut.in,2,yes,13.8161911419,1305216425918,1305216864335,-0.00003,4.405,2.3910,repair,2.391,0,
+B4,/tmp/af/corpus/ut/unlock_n500_s3_ut.in,3,yes,13.9242969924,1305213804752,1305216864335,-0.00023,4.405,2.0697,repair,2.070,0,
+B4,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,1,yes,14.4554601562,200203221667,200203406003,-0.00009,4.406,0.0093,repair,0.012,0,
+B4,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,2,yes,14.4764762412,200202760077,200203406003,-0.00032,4.403,0.0174,repair,0.020,0,
+B4,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,3,no,0.0000000000,200519425535,200203406003,0.15785,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/unlockhard_n500_s1_ut.in,1,no,0.0000000000,1129823596387,1129821439639,0.00019,4.404,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/unlockhard_n500_s1_ut.in,2,no,0.0000000000,1129823596387,1129821439639,0.00019,4.404,-1.0000,none,4.050,0,token-cost budget exceeded
+B4,/tmp/af/corpus/ut/unlockhard_n500_s1_ut.in,3,no,0.0000000000,1129823596387,1129821439639,0.00019,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
