@@ -1,0 +1,52 @@
+label,instance,seed,valid,points,cost,budget,excess_pct,wall_s,first_feasible_t,src,fb_end,rc,reason
+A3,/tmp/af/corpus/fresh/deepunlock_n500_s11.in,1,yes,11.3204468480,2585245556358,2585245556358,0.00000,4.404,0.1482,closure,0.148,0,
+A3,/tmp/af/corpus/fresh/deepunlock_n500_s11.in,2,yes,11.3204468480,2585245556358,2585245556358,0.00000,4.404,0.1864,closure,0.186,0,
+A3,/tmp/af/corpus/fresh/deepunlock_n500_s11.in,3,yes,11.3080372857,2585245556358,2585245556358,0.00000,4.404,0.1555,closure,0.156,0,
+A3,/tmp/af/corpus/fresh/deepunlock_n500_s16.in,1,yes,11.0850270499,2720171828208,2720171828208,0.00000,4.404,0.1133,closure,0.113,0,
+A3,/tmp/af/corpus/fresh/deepunlock_n500_s16.in,2,yes,11.0850270499,2720171828208,2720171828208,0.00000,4.404,0.1203,closure,0.120,0,
+A3,/tmp/af/corpus/fresh/deepunlock_n500_s16.in,3,yes,11.0850270499,2720171828208,2720171828208,0.00000,4.404,0.1188,closure,0.119,0,
+A3,/tmp/af/corpus/it/stress_deepunlock_n500_s7_it.in,1,yes,11.2121335909,2818833801449,2818833801449,0.00000,4.405,0.0978,closure,0.098,0,
+A3,/tmp/af/corpus/it/stress_deepunlock_n500_s7_it.in,2,yes,11.2121335909,2818833801449,2818833801449,0.00000,4.404,0.1042,closure,0.104,0,
+A3,/tmp/af/corpus/it/stress_deepunlock_n500_s7_it.in,3,yes,11.2121335909,2818833801449,2818833801449,0.00000,4.404,0.1010,closure,0.101,0,
+A3,/tmp/af/corpus/perm/deepunlock_n500_s11_perm.in,1,yes,11.3204468480,2585245556358,2585245556358,0.00000,4.404,0.1483,closure,0.148,0,
+A3,/tmp/af/corpus/perm/deepunlock_n500_s11_perm.in,2,yes,11.3204468480,2585245556358,2585245556358,0.00000,4.404,0.1855,closure,0.185,0,
+A3,/tmp/af/corpus/perm/deepunlock_n500_s11_perm.in,3,yes,11.3156864258,2585245556358,2585245556358,0.00000,4.404,0.1598,closure,0.160,0,
+A3,/tmp/af/corpus/perm/sidney_n500_s14_perm.in,1,yes,9.7583715417,666899148593,666899148593,0.00000,4.403,1.1741,closure,1.174,0,
+A3,/tmp/af/corpus/perm/sidney_n500_s14_perm.in,2,yes,9.7583715417,666899148593,666899148593,0.00000,4.406,1.1787,closure,1.179,0,
+A3,/tmp/af/corpus/perm/sidney_n500_s14_perm.in,3,yes,9.7583715417,666899148593,666899148593,0.00000,4.402,1.1779,closure,1.178,0,
+A3,/tmp/af/corpus/perm/stress_deepunlock_n500_s7_it_perm.in,1,yes,11.2121335909,2818833801449,2818833801449,0.00000,4.404,0.1173,closure,0.117,0,
+A3,/tmp/af/corpus/perm/stress_deepunlock_n500_s7_it_perm.in,2,yes,11.2121335909,2818833801449,2818833801449,0.00000,4.404,0.1193,closure,0.119,0,
+A3,/tmp/af/corpus/perm/stress_deepunlock_n500_s7_it_perm.in,3,yes,11.2121335909,2818833801449,2818833801449,0.00000,4.403,0.1164,closure,0.116,0,
+A3,/tmp/af/corpus/ut/costhard_n200_s1_ut.in,1,no,0.0000000000,53558299817,53558287576,0.00002,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/costhard_n200_s1_ut.in,2,yes,3.5133842375,53558287576,53558287576,0.00000,4.403,1.8315,repair,1.832,0,
+A3,/tmp/af/corpus/ut/costhard_n200_s1_ut.in,3,no,0.0000000000,53558299817,53558287576,0.00002,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/costhard_n500_s1_ut.in,1,yes,11.7253159223,48345846322,48345846322,0.00000,4.403,1.3239,repair,1.324,0,
+A3,/tmp/af/corpus/ut/costhard_n500_s1_ut.in,2,yes,11.7253159223,48345846322,48345846322,0.00000,4.403,1.3707,repair,1.371,0,
+A3,/tmp/af/corpus/ut/costhard_n500_s1_ut.in,3,yes,11.7269735865,48345846322,48345846322,0.00000,4.403,1.3850,repair,1.385,0,
+A3,/tmp/af/corpus/ut/mixedhard_n500_s1_ut.in,1,yes,15.1540437241,53481772894,53481772894,0.00000,4.404,2.3153,repair,2.315,0,
+A3,/tmp/af/corpus/ut/mixedhard_n500_s1_ut.in,2,no,0.0000000000,53481774300,53481772894,0.00000,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/mixedhard_n500_s1_ut.in,3,no,0.0000000000,53481774300,53481772894,0.00000,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,1,no,0.0000000000,53923380276,53662506775,0.48614,4.402,-1.0000,none,4.052,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,2,no,0.0000000000,53882249081,53662506775,0.40949,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,3,no,0.0000000000,53893608561,53662506775,0.43066,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/tester_rand_n500_s1_ut.in,1,no,0.0000000000,562935206332,561957596725,0.17397,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/tester_rand_n500_s1_ut.in,2,no,0.0000000000,562964732206,561957596725,0.17922,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/tester_rand_n500_s1_ut.in,3,no,0.0000000000,563855736035,561957596725,0.33777,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/unlock_n100_s1_ut.in,1,yes,13.9876990635,37555182536,37555182536,0.00000,4.402,1.2900,repair,1.290,0,
+A3,/tmp/af/corpus/ut/unlock_n100_s1_ut.in,2,yes,13.9876990635,37555182536,37555182536,0.00000,4.402,0.5326,repair,0.533,0,
+A3,/tmp/af/corpus/ut/unlock_n100_s1_ut.in,3,yes,13.9876990635,37555182536,37555182536,0.00000,4.402,0.2235,repair,0.224,0,
+A3,/tmp/af/corpus/ut/unlock_n200_s1_ut.in,1,no,0.0000000000,210833427714,209658698220,0.56031,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/unlock_n200_s1_ut.in,2,yes,14.9119806455,209657797306,209658698220,-0.00043,4.402,0.9127,repair,0.913,0,
+A3,/tmp/af/corpus/ut/unlock_n200_s1_ut.in,3,yes,14.9034925885,209641071858,209658698220,-0.00841,4.402,1.7262,repair,1.726,0,
+A3,/tmp/af/corpus/ut/unlock_n500_s1_ut.in,1,yes,4.7838240088,1388300865917,1388301259768,-0.00003,4.404,2.6159,repair,2.616,0,
+A3,/tmp/af/corpus/ut/unlock_n500_s1_ut.in,2,yes,4.9151710865,1388299941477,1388301259768,-0.00009,4.403,0.8987,repair,0.899,0,
+A3,/tmp/af/corpus/ut/unlock_n500_s1_ut.in,3,no,0.0000000000,1389452494373,1388301259768,0.08292,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/unlock_n500_s3_ut.in,1,yes,13.9870337234,1305211347203,1305216864335,-0.00042,4.404,1.2647,repair,1.265,0,
+A3,/tmp/af/corpus/ut/unlock_n500_s3_ut.in,2,yes,13.9880538907,1305172957292,1305216864335,-0.00336,4.404,0.5895,repair,0.589,0,
+A3,/tmp/af/corpus/ut/unlock_n500_s3_ut.in,3,yes,13.9698717297,1305213920993,1305216864335,-0.00023,4.405,0.8773,repair,0.877,0,
+A3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,1,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,2,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/unlockhard_n200_s2_ut.in,3,no,0.0000000000,200519425535,200203406003,0.15785,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+A3,/tmp/af/corpus/ut/unlockhard_n500_s1_ut.in,1,yes,12.4217135682,1129820915457,1129821439639,-0.00005,4.404,0.4386,repair,0.449,0,
+A3,/tmp/af/corpus/ut/unlockhard_n500_s1_ut.in,2,yes,12.2259064395,1129821362983,1129821439639,-0.00001,4.404,0.7092,repair,0.720,0,
+A3,/tmp/af/corpus/ut/unlockhard_n500_s1_ut.in,3,yes,12.5534879900,1129821357497,1129821439639,-0.00001,4.404,0.3899,repair,0.401,0,

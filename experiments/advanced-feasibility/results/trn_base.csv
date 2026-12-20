@@ -1,0 +1,7 @@
+label,instance,seed,valid,points,cost,budget,excess_pct,wall_s,first_feasible_t,src,fb_end,rc,reason
+base,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,4,no,0.0000000000,53673866255,53662506775,0.02117,4.404,-1.0000,none,4.050,0,token-cost budget exceeded
+base,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,5,no,0.0000000000,53786903389,53662506775,0.23181,4.403,-1.0000,none,4.050,0,token-cost budget exceeded
+base,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,6,yes,15.4606197035,53662505454,53662506775,-0.00000,4.403,1.0648,repair,1.065,0,
+base,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,7,no,0.0000000000,53673866255,53662506775,0.02117,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+base,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,8,no,0.0000000000,53673866255,53662506775,0.02117,4.402,-1.0000,none,4.050,0,token-cost budget exceeded
+base,/tmp/af/corpus/ut/tester_rand_n200_s1_ut.in,9,no,0.0000000000,53673866255,53662506775,0.02117,4.402,-1.0000,none,4.050,0,token-cost budget exceeded

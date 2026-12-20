@@ -1,0 +1,39 @@
+== NEWTEST (sanitizer build), exact/*.in (N 10..18)
+newtest files=60 bad=0
+== SB_SELFTEST N<=8 / SB_MOVETEST / ANNEAL_SELFTEST (sanitizer build)
+SELFTEST N=4 feasible=1 edf_mismatch=0 prefixes=9 bound_viol=0 leaf_mismatch=0 filter_viol=0 mean_bound_ratio=1.0000
+SELFTEST N=3 feasible=1 edf_mismatch=0 prefixes=16 bound_viol=0 leaf_mismatch=0 filter_viol=0 mean_bound_ratio=1.0000
+MOVETEST n=10 moves_checked=524 dp_calls=699 bad=0 dp_rejected=0
+MOVETEST n=100 moves_checked=3885 dp_calls=667 bad=0 dp_rejected=0
+MOVETEST n=500 moves_checked=19869 dp_calls=673 bad=0 dp_rejected=0
+MOVETEST n=200 moves_checked=3528 dp_calls=685 bad=0 dp_rejected=0
+== full runs under ASan/UBSan (MERGED_TL=1.5)
+example1.in rc=0 valid: yes
+example2.in rc=0 valid: yes
+local_cost_n200_s5_it.in rc=0 valid: yes
+local_cost_n500_s9_it.in rc=0 valid: yes
+local_gain_n500_s5_it.in rc=0 valid: yes
+local_mixed_n200_s5_it.in rc=0 valid: yes
+local_mixed_n500_s9_it.in rc=0 valid: yes
+local_risk_n500_s9_it.in rc=0 valid: yes
+stress_deepunlock_n200_s7_it.in rc=0 valid: yes
+stress_deepunlock_n500_s7_it.in rc=0 valid: yes
+stress_entangled_n200_s7_it.in rc=0 valid: yes
+stress_entangled_n500_s7_it.in rc=0 valid: yes
+stress_rand_n200_s7_it.in rc=0 valid: yes
+stress_rand_n500_s7_it.in rc=0 valid: yes
+stress_sidney_n500_s7_it.in rc=0 valid: yes
+stress_skew_n200_s7_it.in rc=0 valid: yes
+stress_zeroout_n200_s7_it.in rc=0 valid: yes
+stress_zeroout_n500_s7_it.in rc=0 valid: yes
+unlockhard_n200_s2_ut.in rc=0 valid: no
+tester_rand_n500_s1_ut.in rc=0 valid: no
+collab_n500_s77_m5000.in rc=0 valid: yes
+cost_n500_s77_m5000.in rc=0 valid: yes
+mixed_n500_s77_m5000.in rc=0 valid: yes
+risk_n500_s77_m5000.in rc=0 valid: yes
+unlock_n500_s77_m5000.in rc=0 valid: yes
+deepunlock_n500_s16.in rc=0 valid: yes
+sidney_n500_s14.in rc=0 valid: yes
+entangled_n18_s1_min.in rc=0 valid: yes
+zeroout_n10_s41.in rc=0 valid: yes

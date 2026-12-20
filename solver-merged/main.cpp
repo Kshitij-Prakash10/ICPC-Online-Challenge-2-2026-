@@ -3,9 +3,10 @@
 //
 // Built from the three agent solvers in this repository:
 //   namespace fb  <- solver-budget/main.cpp  (feasibility front end: window tightening, EDF,
-//                    Smith, admissible pair bound, bound-guided and closure greedy, cost repair
-//                    with block moves + window DP + chosen-slot DP, cost ILS;
-//                    exhaustive search for N <= 9)
+//                    Smith, admissible pair bound, bound-guided greedy, exact-Sidney closure
+//                    greedy (minimum-ratio initial sets by Dinkelbach + min cut), cost repair
+//                    with block moves + window DP + chosen-slot DP, cost ILS with an adaptive
+//                    kick schedule; exhaustive search for N <= 9)
 //   namespace an  <- solver-anneal/main.cpp  (seed constructors incl. Sidney-style look-ahead,
 //                    cost repair, calibrated simulated annealing on the exact log score)
 // solver-local/test_moves.cpp remains the reference differential move test.
@@ -33,6 +34,15 @@
 //                     (MERGED_HARD_WALL=<s> overrides; MERGED_TIME_SCALE=<x> scales the work clock)
 //   MERGED_WORKDUMP=1 print the per-category work counters on stderr (calibration)
 //   SB_SELFTEST=1 (N<=8), SB_MOVETEST=<iters>, ANNEAL_SELFTEST=1: built-in differential tests (stderr)
+//   FB_NEWTEST=<iters> exact-Sidney differential test (brute force for N <= 18), then exit
+//   FB_CG=<0..3>      closure target rule (2 = exact Sidney, default; 0 = one-level greedy of c34e471)
+//   FB_CGFB=0         no fixpoint-rule fallback construction after the exact-Sidney one (ablation)
+//   FB_RESTART=<digits> target rules cycled by the cost ILS's noisy restarts (default 20; 2 = exact only)
+//   FB_VNS=0          baseline ILS kicks instead of the adaptive kick schedule (ablation)
+//   FB_TRACE=1|2, FB_STATS=1  front-end trace / one-line statistics on stderr
+//   FB_COSTMIN=1      benchmark probe: run the front end to its cutoff without stopping at
+//                     feasibility, print the cheapest cost reached, exit (no order printed)
+//   FB_CGBENCH=1, FB_FLOWCAL=<reps>  construction-only comparison / work-clock calibration, exit
 #include <bits/stdc++.h>
 using namespace std;
 typedef long long ll;
@@ -53,11 +63,11 @@ static vector<char> g_input;
 // still ends within the cutoff (fit and residuals: solver-merged/RESULTS.md).
 enum { WK_BUILD, WK_FB_EVAL, WK_FB_EDF, WK_SLACK, WK_GREEDY_SLOT, WK_CLOSURE, WK_LOAD,
        WK_SWEEP_CALL, WK_SWEEP_STEP, WK_DP_STATES, WK_SLOT_PICK, WK_AN_EVAL, WK_AN_EDF,
-       WK_LOOKAHEAD, WK_MOVE_SCAN, WK_MOVE_APPLY, WK_PROPOSE, WK_PARSE, WK_DP_LIVE, WK_LEGAL, WK_EXP, WK_NCAT };
+       WK_LOOKAHEAD, WK_MOVE_SCAN, WK_MOVE_APPLY, WK_PROPOSE, WK_PARSE, WK_DP_LIVE, WK_LEGAL, WK_EXP, WK_FLOW, WK_NCAT };
 static ull g_cnt[WK_NCAT];
 static const ull DET_PS[WK_NCAT] = {1172, 1172, 1758, 352, 352, 27727, 1172, 16127, 352, 35, 43833,
-                                    1172, 1758, 1700752, 323, 586, 13010, 3630, 6246, 92038, 2344};
-static const ull DET_PS_N[WK_NCAT] = {0, 0, 0, 0, 0, 0, 0, 25177, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+                                    1172, 1758, 1700752, 323, 586, 13010, 3630, 6246, 92038, 2344, 8000};
+static const ull DET_PS_N[WK_NCAT] = {0, 0, 0, 0, 0, 0, 0, 25177, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static ull g_w[WK_NCAT];
 static bool g_det = false;
 static double g_timeScale = 1.0, g_hardWall = 1e18;
@@ -200,11 +210,18 @@ static double pointsOf(ll G, ll C, ll E) {
 struct Record { bool has = false; vector<int> p; ll C = 0, G = 0, E = 0; };
 static Record best, cheapest;   // best budget-feasible by score; cheapest structural
 static double firstFeasibleT = -1; static string firstFeasibleSrc = "none";
+static int g_costmin = 0; static double g_tReachB = -1;  // FB_COSTMIN=1: benchmark probe (see run)
+static int g_stats = 0;  // FB_STATS=1: one FBSTATS summary line on stderr
+static int g_trace = 0;  // FB_TRACE=1: new cheapest orders and constructions; 2: every repair
 static bool tryOrder(const vector<int>& p, const char* src) {
     Eval e = evaluate(p);
     if (!e.structural) return false;
+    if (g_trace && (g_trace > 1 || !cheapest.has || e.C < cheapest.C || strncmp(src, "repair", 6) != 0))
+        fprintf(stderr, "TRACE t=%.4f src=%s C=%lld excess=%.5f%%%s\n", elapsed(), src, e.C,
+                100.0 * (double)(e.C - Bud) / (double)Bud, (!cheapest.has || e.C < cheapest.C) ? " NEWMIN" : "");
     if (!cheapest.has || e.C < cheapest.C) { cheapest.has = true; cheapest.p = p; cheapest.C = e.C; cheapest.G = e.G; cheapest.E = e.E; }
     if (e.C > Bud) return false;
+    if (g_costmin) { if (g_tReachB < 0) g_tReachB = elapsed(); return false; }  // probe: never stop
     if (firstFeasibleT < 0) { firstFeasibleT = elapsed(); firstFeasibleSrc = src; }
     if (!best.has || scoreKey(e.G, e.C, e.E) > scoreKey(best.G, best.C, best.E)) {
         best.has = true; best.p = p; best.C = e.C; best.G = e.G; best.E = e.E;
@@ -383,47 +400,167 @@ static bool greedyConstruct(int variant, bool prune, vector<int>& out, double no
     return true;
 }
 
-// Closure-ratio (Sidney-style) greedy: repeatedly pick the unplaced agent v whose unplaced
-// ancestor closure A(v), greedily extended by successors that lower the ratio, has the
-// smallest O(A)/W(A); schedule A first (Smith order inside), guarded by the slack filter,
-// the admissible bound and the EDF prefix oracle.
-static bool closureGreedy(bool prune, vector<int>& out, double noise, double deadline = 1e18) {
+// ---------------------------------------------------------------- minimum-density initial set
+// Max-weight closure by Dinic max flow on the residual precedence DAG. For a ratio lambda = a/b,
+// node i gets weight a*W_i - b*O_i; the maximal-value closed set S has value > 0 iff some
+// ancestor-closed set has O(S)/W(S) < a/b. Dinkelbach iteration on lambda converges to the
+// minimum-ratio initial set (Sidney's first module of the residual instance); the source side of
+// the final cut is the inclusion-minimal optimal closure. Precedence among unplaced agents only
+// needs the direct edges: an unplaced ancestor is reached through unplaced agents, because the
+// placed set is always ancestor-closed.
+namespace mcf {
+struct E { int to; ll cap; };
+static vector<E> es; static vector<vector<int>> g; static vector<int> lvl, itp, qu;
+static int nn;
+static void init(int n) { nn = n; es.clear(); if ((int)g.size() < n) g.resize(n); for (int i = 0; i < n; ++i) g[i].clear(); }
+static void add(int u, int v, ll c) { g[u].push_back((int)es.size()); es.push_back({v, c}); g[v].push_back((int)es.size()); es.push_back({u, 0}); }
+static bool bfs(int s, int t) {
+    lvl.assign(nn, -1); qu.clear(); qu.push_back(s); lvl[s] = 0;
+    for (size_t h = 0; h < qu.size(); ++h) {
+        int u = qu[h]; WKC(WK_FLOW, 1 + g[u].size());
+        for (int id : g[u]) if (es[id].cap > 0 && lvl[es[id].to] < 0) { lvl[es[id].to] = lvl[u] + 1; qu.push_back(es[id].to); }
+    }
+    return lvl[t] >= 0;
+}
+static ll dfs(int u, int t, ll f) {
+    if (u == t) return f;
+    for (int& i = itp[u]; i < (int)g[u].size(); ++i) {
+        WKC(WK_FLOW, 1);
+        E& e = es[g[u][i]];
+        if (e.cap > 0 && lvl[e.to] == lvl[u] + 1) {
+            ll d = dfs(e.to, t, min(f, e.cap));
+            if (d > 0) { e.cap -= d; es[g[u][i] ^ 1].cap += d; return d; }
+        }
+    }
+    return 0;
+}
+static ll maxflow(int s, int t) {
+    ll fl = 0;
+    while (bfs(s, t)) { itp.assign(nn, 0); ll f; while ((f = dfs(s, t, LLONG_MAX)) > 0) fl += f; }
+    return fl;
+}
+} // namespace mcf
+
+static long long g_flowCalls = 0, g_sidneyImproved = 0;
+// Improve (bo, bw, A) to the minimum-ratio closed subset of `unpl` (Dinkelbach). Optional
+// per-agent multiplicative noise on O (oN) diversifies restarts. Returns iterations run.
+static int sidneyRefine(const BS& unpl, ll& bo, ll& bw, BS& A, const vector<ll>* oN) {
+    static vector<int> idx, rev;
+    idx.assign(N, -1); rev.clear();
+    for (int v = unpl._Find_first(); v < N; v = unpl._Find_next(v)) { idx[v] = (int)rev.size(); rev.push_back(v); }
+    int u = (int)rev.size();
+    if (u == 0) return 0;
+    const vector<ll>& OO = oN ? *oN : O;
+    static vector<pair<int,int>> sub;
+    sub.clear();
+    WKC(WK_FLOW, edges.size());
+    if (u == N) { for (auto& e : edges) sub.push_back({e.second, e.first}); }
+    else {
+        for (int i = 0; i < u; ++i) for (int pv : predl[rev[i]]) if (idx[pv] >= 0) sub.push_back({i, idx[pv]});
+        for (auto& e : sub) e.first = rev[e.first], e.second = rev[e.second];
+    }
+    int it = 0;
+    for (; it < 30; ++it) {
+        int s = u, t = u + 1;
+        mcf::init(u + 2);
+        WKC(WK_FLOW, 2 * u + sub.size());
+        for (auto& e : sub) mcf::add(idx[e.first], idx[e.second], (ll)4e18);
+        for (int i = 0; i < u; ++i) {
+            int v = rev[i];
+            ll w = bo * W[v] - bw * OO[v];
+            if (w > 0) mcf::add(s, i, w); else if (w < 0) mcf::add(i, t, -w);
+        }
+        ++g_flowCalls;
+        mcf::maxflow(s, t);
+        mcf::bfs(s, t);  // residual reachability from s = minimal max-weight closure
+        BS S; ll so = 0, sw = 0;
+        for (int i = 0; i < u; ++i) if (mcf::lvl[i] >= 0) { int v = rev[i]; S[v] = 1; so += OO[v]; sw += W[v]; }
+        if (S.none() || (__int128)so * bw >= (__int128)bo * sw) break;   // no strictly better set
+        bo = so; bw = sw; A = S; ++g_sidneyImproved;
+    }
+    return it;
+}
+
+// Choose the next target group among unplaced agents.
+//   mode 0: closure A(v) of each v + ONE level of ratio-lowering ready successors (baseline)
+//   mode 1: as 0, but the successor extension is repeated to a fixpoint (unlock chains)
+//   mode 2: exact minimum-ratio initial set (Dinkelbach + min cut), started from the best
+//           ready singleton
+//   mode 3: mode 1, then refined by Dinkelbach (exact, warm-started)
+static int g_cgMode = 2;   // FB_CG overrides (0 = the one-level greedy of the baseline)
+static int g_cgFallback = 1;  // FB_CGFB=0 disables the mode-1 fallback construction in fb::run
+static string g_restartRules = "20";  // FB_RESTART=<digits>: target rules cycled by the ILS's noisy restarts
+static BS chooseTarget(const BS& placed, double noise, int mode, const vector<ll>* oN) {
+    BS unpl = ~placed;
+    for (int v = N; v < 512; ++v) unpl[v] = 0;
+    ll bo = -1, bw = 1; BS bestA;
+    const vector<ll>& OO = oN ? *oN : O;
+    if (mode == 2) {
+        for (int v = unpl._Find_first(); v < N; v = unpl._Find_next(v)) {
+            if ((anc[v] & unpl).any()) continue;
+            if (bo < 0 || (__int128)OO[v] * bw < (__int128)bo * W[v]) { bo = OO[v]; bw = W[v]; bestA.reset(); bestA[v] = 1; }
+        }
+        sidneyRefine(unpl, bo, bw, bestA, oN);
+        return bestA;
+    }
+    static vector<int> ext;
+    uniform_real_distribution<double> U(1.0 - noise, 1.0 + noise);
+    for (int v = 0; v < N; ++v) {
+        if (placed[v]) continue;
+        BS A = anc[v] & unpl; A[v] = 1;
+        WKC(5, 16 + 2 * A.count());
+        ll ao = 0, aw = 0;
+        for (int y = A._Find_first(); y < N; y = A._Find_next(y)) { ao += OO[y]; aw += W[y]; }
+        // extend by agents that become ready after A and lower the ratio
+        bool grew = true;
+        while (grew) {
+            grew = false;
+            ext.clear();
+            for (int y = A._Find_first(); y < N; y = A._Find_next(y))
+                for (int c : succ[y])
+                    if (!placed[c] && !A[c] && (anc[c] & unpl & ~A).none()) ext.push_back(c);
+            WKC(5, 4 + ext.size());
+            sort(ext.begin(), ext.end());
+            ext.erase(unique(ext.begin(), ext.end()), ext.end());
+            sort(ext.begin(), ext.end(), [&](int a, int b) {
+                ll x = OO[a] * W[b], y = OO[b] * W[a];
+                return x != y ? x < y : a < b;
+            });
+            for (int y : ext) if (OO[y] * aw < ao * W[y]) { A[y] = 1; ao += OO[y]; aw += W[y]; grew = true; }
+            if (mode == 0) break;
+        }
+        if (noise > 0 && !oN) ao = (ll)(ao * U(rng));
+        if (bo < 0 || (__int128)ao * bw < (__int128)bo * aw) { bo = ao; bw = aw; bestA = A; }
+    }
+    if (mode == 3) sidneyRefine(unpl, bo, bw, bestA, oN);
+    return bestA;
+}
+
+// Closure-ratio (Sidney) greedy: whenever the current target group is used up, choose the next
+// one with chooseTarget (default: the exact minimum-ratio O(A)/W(A) ancestor-closed set of the
+// unplaced agents); schedule it first (Smith order inside), guarded by the slack filter, the
+// admissible bound and the EDF prefix oracle. Position windows are outside Sidney's theory, so
+// this is a heuristic order; the guards keep every prefix completable.
+static bool closureGreedy(bool prune, vector<int>& out, double noise, double deadline = 1e18, int mode = -1) {
+    if (mode < 0) mode = g_cgMode;
     vector<int> seq; seq.reserve(N);
     BS placed, target;
     vector<ll> rd = rowDiff0;
     ll L = rootL;
     vector<int> cnt;
     vector<pair<ll,int>> cand;
-    vector<int> ext;
-    uniform_real_distribution<double> U(1.0 - noise, 1.0 + noise);
+    vector<ll> oN;  // exact modes take their noise as a per-call perturbation of O
+    if (noise > 0 && mode >= 2) {
+        uniform_real_distribution<double> U(1.0 - noise, 1.0 + noise);
+        oN.resize(N);
+        for (int i = 0; i < N; ++i) oN[i] = (ll)llround(O[i] * U(rng));
+    }
     for (int k = 0; k < N; ++k) {
         WKC(4, 4 * N);
         if (elapsed() > deadline) return false;
         int dstar = slackFilter(placed, k, cnt);
         if (dstar < 0) return false;
-        if ((target & ~placed).none()) {
-            BS unpl = ~placed;
-            ll bo = -1, bw = 1; BS bestA;
-            for (int v = 0; v < N; ++v) {
-                if (placed[v]) continue;
-                BS A = anc[v] & unpl; A[v] = 1;
-                WKC(5, 16 + 2 * A.count());
-                ll ao = 0, aw = 0;
-                for (int y = A._Find_first(); y < N; y = A._Find_next(y)) { ao += O[y]; aw += W[y]; }
-                // extend by agents that become ready after A and lower the ratio
-                ext.clear();
-                for (int y = A._Find_first(); y < N; y = A._Find_next(y))
-                    for (int c : succ[y])
-                        if (!placed[c] && !A[c] && (anc[c] & unpl & ~A).none()) ext.push_back(c);
-                sort(ext.begin(), ext.end());
-                ext.erase(unique(ext.begin(), ext.end()), ext.end());
-                sort(ext.begin(), ext.end(), smithLess);
-                for (int y : ext) if (O[y] * aw < ao * W[y]) { A[y] = 1; ao += O[y]; aw += W[y]; }
-                if (noise > 0) ao = (ll)(ao * U(rng));
-                if (bo < 0 || (__int128)ao * bw < (__int128)bo * aw) { bo = ao; bw = aw; bestA = A; }
-            }
-            target = bestA;
-        }
+        if ((target & ~placed).none()) target = chooseTarget(placed, noise, mode, oN.empty() ? nullptr : &oN);
         cand.clear();
         int minHi = INT_MAX;
         for (int x = 0; x < N; ++x) {
@@ -723,18 +860,22 @@ static bool randomSlotDP(Sol& s, int K) {
     return slotDP(s, slots);
 }
 
+static long long g_slotCalls = 0, g_slotWins = 0;
+static int g_vns = 1;    // adaptive kick schedule of the cost ILS (see fb::run); FB_VNS=0: baseline kicks
 static void costRepair(Sol& s, double deadline) {
     for (int round = 0; round < 50 && elapsed() < deadline; ++round) {
         bool imp = costDescent(s, deadline);
         int b = N <= 12 ? N : 12;
-        for (int st = 0; st + 1 < N && elapsed() < deadline; st += max(1, b / 2))
+        for (int st = 0; st + 1 < N && elapsed() < deadline; st += max(1, b / 2)) {
             if (windowDP(s, st, b)) imp = true;
+        }
         if (s.C > Bud) {
             // Cap the failure streak: at N = 500, 2N consecutive failing 13-slot DPs made each
             // repair cost 0.1-0.4 s and starved the cost ILS (reviews/FINAL_REVIEW.md 3.1).
             int K = min(N, 13), fails = 0, maxFails = min(2 * N, 64);
             for (int t = 0; t < 4 * N && fails < maxFails && s.C > Bud && elapsed() < deadline; ++t) {
-                if (randomSlotDP(s, K)) { imp = true; fails = 0; } else ++fails;
+                ++g_slotCalls;
+                if (randomSlotDP(s, K)) { imp = true; fails = 0; ++g_slotWins; } else ++fails;
             }
         }
         tryOrder(s.p, "repair");
@@ -858,6 +999,50 @@ static void moveTest(int iters) {
     fprintf(stderr, "MOVETEST n=%d moves_checked=%lld dp_calls=%lld bad=%lld dp_rejected=%lld\n", N, checked, dpChecked, bad, dpBad);
 }
 
+// Differential tests for the exact Sidney constructor (FB_NEWTEST=<iters>, stderr):
+//  - sidneyRefine vs brute force over all closed subsets of random ancestor-closed residuals
+//    (N <= 18): the Dinkelbach set must be closed and its ratio equal the brute-force minimum;
+//  - plain and noisy exact-Sidney closure constructions must pass the independent evaluate().
+static void newTest(int iters) {
+    long long sidChecked = 0, sidBad = 0, cgChecked = 0, cgBad = 0;
+    if (N <= 18) {
+        for (int it = 0; it < iters; ++it) {
+            // random ancestor-closed placed set: a random prefix of a random topological order
+            vector<int> ord; { vector<int> indeg(N, 0); for (auto& e : edges) indeg[e.second]++;
+                vector<int> rd; for (int i = 0; i < N; ++i) if (!indeg[i]) rd.push_back(i);
+                while (!rd.empty()) { int j = (int)(rng() % rd.size()); int u = rd[j]; rd.erase(rd.begin() + j); ord.push_back(u);
+                    for (int v : succ[u]) if (--indeg[v] == 0) rd.push_back(v); } }
+            int k = (int)(rng() % N);
+            BS unpl; for (int i = k; i < N; ++i) unpl[ord[i]] = 1;
+            // brute force
+            vector<int> U; for (int v = unpl._Find_first(); v < N; v = unpl._Find_next(v)) U.push_back(v);
+            int u = U.size(); ll bo = -1, bw = 1;
+            for (int m = 1; m < (1 << u); ++m) {
+                BS S; ll so = 0, sw = 0; for (int i = 0; i < u; ++i) if (m >> i & 1) { S[U[i]] = 1; so += O[U[i]]; sw += W[U[i]]; }
+                bool closed = true; for (int i = 0; i < u && closed; ++i) if (m >> i & 1) if (((anc[U[i]] & unpl) & ~S).any()) closed = false;
+                if (closed && (bo < 0 || (__int128)so * bw < (__int128)bo * sw)) { bo = so; bw = sw; }
+            }
+            // Dinkelbach from the best ready singleton
+            ll do_ = -1, dw = 1; BS A;
+            for (int v : U) if ((anc[v] & unpl).none() && (do_ < 0 || (__int128)O[v] * dw < (__int128)do_ * W[v])) { do_ = O[v]; dw = W[v]; A.reset(); A[v] = 1; }
+            sidneyRefine(unpl, do_, dw, A, nullptr);
+            ++sidChecked;
+            ll ao = 0, aw = 0; bool closed = true;
+            for (int v = A._Find_first(); v < N; v = A._Find_next(v)) { ao += O[v]; aw += W[v]; if (((anc[v] & unpl) & ~A).any() || !unpl[v]) closed = false; }
+            if (!closed || ao != do_ || aw != dw || (__int128)do_ * bw != (__int128)bo * dw) ++sidBad;
+        }
+    }
+    // noisy exact-Sidney constructions must be structurally valid and agree with evaluate()
+    for (int it = 0; it < min(iters, 50); ++it) {
+        vector<int> g;
+        if (!closureGreedy(false, g, it ? 0.3 : 0, 1e18, 2)) continue;
+        ++cgChecked;
+        Eval e = evaluate(g);
+        if (!e.structural) ++cgBad;
+    }
+    fprintf(stderr, "NEWTEST n=%d sidney=%lld/%lld closure=%lld/%lld (checked/bad)\n", N, sidChecked, sidBad, cgChecked, cgBad);
+}
+
 // ---------------------------------------------------------------- exact search for tiny N
 static void exactSmall() {
     vector<int> seq; BS placed; vector<ll> rd = rowDiff0; ll L = rootL;
@@ -884,6 +1069,13 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     FbResult res;
     T0 = start;
     if (const char* e = getenv("MERGED_SEED")) rng.seed(strtoull(e, nullptr, 10));
+    if (const char* e = getenv("FB_TRACE")) g_trace = atoi(e);
+    if (getenv("FB_STATS")) g_stats = 1;
+    if (getenv("FB_COSTMIN")) g_costmin = g_stats = 1;
+    if (const char* e = getenv("FB_CG")) g_cgMode = atoi(e);
+    if (const char* e = getenv("FB_VNS")) g_vns = atoi(e);
+    if (const char* e = getenv("FB_CGFB")) g_cgFallback = atoi(e);
+    if (const char* e = getenv("FB_RESTART")) g_restartRules = e;
     const Instance& I = g_inst;
     N = I.N; L0 = I.L0; Bud = I.B; M = I.M;
     Qt = I.Q; O = I.O; W = I.W; PO = I.PO;
@@ -913,9 +1105,34 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
         exactSmall();
         if (best.has) { res.exact = true; return finish(); }
     }
+    if (const char* e = getenv("FB_FLOWCAL")) {  // work-clock calibration of the closure constructor
+        int reps = atoi(e);
+        ull c0[WK_NCAT]; memcpy(c0, g_cnt, sizeof c0);
+        auto t0 = chrono::steady_clock::now();
+        for (int r = 0; r < reps; ++r) { vector<int> o; closureGreedy(false, o, 0, 1e18, 2); }
+        double sec = chrono::duration<double>(chrono::steady_clock::now() - t0).count();
+        double other = 0;
+        for (int c = 0; c < WK_NCAT; ++c) if (c != WK_FLOW) other += (double)(g_cnt[c] - c0[c]) * g_w[c] * 1e-12;
+        fprintf(stderr, "FLOWCAL sec=%.4f other_pred=%.4f flow_units=%llu ps_per_flow_unit=%.1f\n", sec, other,
+                g_cnt[WK_FLOW] - c0[WK_FLOW], (sec - other) * 1e12 / max(1.0, (double)(g_cnt[WK_FLOW] - c0[WK_FLOW])));
+        exit(0);
+    }
+    if (getenv("FB_CGBENCH")) {  // construction-only comparison of the target modes (stderr)
+        for (int m = 0; m <= 3; ++m) for (int pr = 1; pr >= 0; --pr) {
+            vector<int> o; double t0 = elapsed(); long long f0 = g_flowCalls;
+            bool ok = closureGreedy(pr, o, 0, 1e18, m);
+            double t1 = elapsed();
+            ll c = -1, c2 = -1;
+            if (ok) { c = evaluate(o).C; Sol z; z.load(o); costRepair(z, t1 + 2.0); c2 = z.C; }
+            fprintf(stderr, "CGBENCH mode=%d prune=%d ok=%d t=%.4f flows=%lld excess=%.5f repaired=%.5f trep=%.3f\n", m, pr, (int)ok, t1 - t0,
+                    g_flowCalls - f0, ok ? 100.0 * (c - Bud) / Bud : 99.0, ok ? 100.0 * (c2 - Bud) / Bud : 99.0, elapsed() - t1);
+        }
+        exit(0);
+    }
     vector<int> edf;
     if (edfComplete({}, &edf, 0)) tryOrder(edf, "edf");
     if (const char* e = getenv("SB_MOVETEST")) moveTest(atoi(e));
+    if (const char* e = getenv("FB_NEWTEST")) { newTest(atoi(e)); exit(0); }
     vector<int> g;
     {
         vector<int> e2;
@@ -928,6 +1145,17 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     if (!best.has || elapsed() < cutoff * 0.2) {
         if (closureGreedy(true, g, 0, cutoff)) tryOrder(g, "closure");
         else if (closureGreedy(false, g, 0, cutoff)) tryOrder(g, "closure-noprune");
+        // Fallback rule. Windows are outside Sidney's theory, and on some window patterns the exact
+        // minimum-ratio target builds a much worse order than the fixpoint extension rule (mode 1):
+        // on the adversarial overlap_prereq instances +13 % over B against -1.4 %. Mode 1 was
+        // feasible straight from construction on every instance the exact rule missed. It runs only
+        // while no feasible order exists, within a quarter of the remaining front-end time.
+        if (!best.has && g_cgMode == 2 && g_cgFallback) {
+            double dl = elapsed() + 0.25 * max(0.0, cutoff - elapsed());
+            if (g_trace) fprintf(stderr, "TRACE t=%.4f fallback-construction\n", elapsed());
+            if (closureGreedy(true, g, 0, dl, 1)) tryOrder(g, "closure-fix");
+            else if (closureGreedy(false, g, 0, dl, 1)) tryOrder(g, "closure-fix-noprune");
+        }
     }
     // Cost ILS until feasible or cutoff: kick the cheapest order, repair it, and every 50 kicks
     // restart from a noisy closure-greedy order (as solver-budget's costmin mode). The beam and
@@ -935,16 +1163,50 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     // never the first source of a feasible order, and the cap above makes kicks cheap enough
     // that this loop solved 14/27 hard runs against 4/27 for the old loop.
     int ilsRound = 0;
+    unordered_set<ull> minima;  // distinct local minima reached by the ILS (statistics only)
+    long long sameMin = 0;
+    double tIls0 = elapsed();
+    // Kick schedule (variable-neighbourhood shaking): the kick count k starts at 2, grows by 2
+    // whenever the repair falls back to the incumbent's cost (same basin), shrinks by 2 when it
+    // ends in a different, worse basin (the kick is already strong enough), and resets to 2 on
+    // a new cheapest order. In the baseline loop (FB_VNS=0) 93-99 % of rounds on the stuck
+    // ultratight instances returned to the incumbent (experiments/advanced-feasibility/REPORT.md).
+    int vnsK = 2;
     while (!best.has && elapsed() < cutoff && cheapest.has) {
         Sol t; t.load(cheapest.p);
-        int kicks = 2 + (int)(rng() % (3 + ilsRound % 6));
+        int kicks = g_vns ? vnsK + (int)(rng() % 3) : 2 + (int)(rng() % (3 + ilsRound % 6));
         for (int q = 0; q < kicks; ++q) randomMove(t, 1 + (int)(rng() % max(1, N / 4)));
+        ll before = cheapest.C;
         costRepair(t, cutoff);
+        if (g_vns) {
+            if (cheapest.C < before) vnsK = 2;
+            else if (t.C == before) vnsK = min(vnsK + 2, max(4, N / 4));
+            else vnsK = max(2, vnsK - 2);
+        }
         ++ilsRound;
+        if (g_trace || g_stats) {
+            ull h = 1469598103934665603ULL; for (int x : t.p) h = (h ^ (ull)x) * 1099511628211ULL;
+            minima.insert(h); if (t.C == cheapest.C) ++sameMin;
+        }
         if (!best.has && ilsRound % 50 == 0 && elapsed() < cutoff) {
             vector<int> cg;
-            if (closureGreedy(false, cg, 0.2, cutoff)) { Sol u; u.load(cg); costRepair(u, cutoff); }
+            // Restarts alternate the exact rule with the one-level rule of c34e471 (FB_RESTART,
+            // default "20"): noisy one-level restarts found new basins on random-structure
+            // ultratight instances where exact-rule restarts stalled (REPORT.md, section 6.5).
+            int rm = g_restartRules.empty() ? g_cgMode : g_restartRules[(ilsRound / 50 - 1) % g_restartRules.size()] - '0';
+            if (rm < 0 || rm > 3) rm = g_cgMode;
+            double dl = rm == g_cgMode ? cutoff : elapsed() + 0.25 * max(0.0, cutoff - elapsed());
+            if (g_trace && rm != g_cgMode) fprintf(stderr, "TRACE t=%.4f restart-rule=%d\n", elapsed(), rm);
+            if (closureGreedy(false, cg, 0.2, dl, rm)) { Sol u; u.load(cg); costRepair(u, cutoff); }
         }
+    }
+    if (g_trace || g_stats)
+        fprintf(stderr, "FBSTATS ils_rounds=%d ils_time=%.3f distinct_minima=%zu returns_to_cheapest=%lld flows=%lld sidney_steps=%lld slot_calls=%lld slot_wins=%lld cheapest_excess=%.5f%%\n",
+                ilsRound, elapsed() - tIls0, minima.size(), sameMin, g_flowCalls, g_sidneyImproved,
+                g_slotCalls, g_slotWins, cheapest.has ? 100.0 * (cheapest.C - Bud) / Bud : 99.0);
+    if (g_costmin) {  // probe: cheapest cost at the cutoff and first time it reached B, then stop
+        fprintf(stderr, "COSTMIN excess=%.6f t_reach_B=%.4f end=%.3f\n", cheapest.has ? 100.0 * (cheapest.C - Bud) / Bud : 99.0, g_tReachB, elapsed());
+        exit(0);
     }
     return finish();
 }

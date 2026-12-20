@@ -4,9 +4,9 @@
 
 - **`namespace fb`** (from `solver-budget/`): the feasibility front end.
   - Window tightening, EDF, the Smith order and the admissible pair bound.
-  - Bound-guided and closure greedy constructions.
+  - Bound-guided and closure greedy constructions. The closure greedy targets the exact minimum-ratio initial set (Sidney module) found by Dinkelbach iteration over min cuts, with a fixpoint-rule fallback.
   - Cost repair: block moves, a 12-wide window DP and a DP over chosen slots.
-  - A cost iterated local search with noisy closure-greedy restarts (the prefix beam was removed after the review; see below).
+  - A cost iterated local search with an adaptive kick schedule and noisy closure-greedy restarts that alternate the exact and one-level target rules (the prefix beam was removed after the review; see below).
 - **Shared input:** the input is parsed once into an `Instance` that both namespaces copy.
   - Exhaustive search for N ≤ 9.
 - **`namespace an`** (from `solver-anneal/`): the score phase.
@@ -17,6 +17,21 @@
 **Timing:**
 - The front end returns as soon as it has a feasible order. Without one, it keeps searching until the cutoff minus 0.35 s.
 - After the front end, annealing runs until 4.4 s from process start. Its constructors and the front end's closure greedy check a hard deadline at every slot, so they cannot overrun the cutoff.
+
+## Advanced feasibility update
+
+The front-end changes above were made on branch `optimization/advanced-feasibility`
+(`experiments/advanced-feasibility/REPORT.md`). The baseline is c34e471, and every check used the
+unmodified scorer.
+
+| | c34e471 | now |
+|---|---|---|
+| Independent tight set (`reviews/tests/indep_tight`, 16 × 3 seeds) | 45/48 | **48/48** |
+| Earlier ultratight set (48 × 3 seeds) | 131/144 | **137/144** |
+| Fresh and ID-permuted instances (96 × 3 seeds) | 283/288 | **288/288** |
+| Adversarial suites (`gen_adversarial.py`, 60 × 3 seeds) | 180/180 | 180/180, +1.91 ± 1.04 pts; never needs the annealing rescue |
+| Release suite (200) | 200/200, 9243.48 | 200/200, 9243.61 |
+| Max wall time | 4.422 s | 4.422 s |
 
 ## Reproduce
 
