@@ -39,6 +39,10 @@ typedef long long ll;
 typedef unsigned long long ull;
 
 static vector<char> g_input;
+static inline bool envFlag(const char* name) {
+    const char* e = getenv(name);
+    return e != nullptr && e[0] != '\0' && strcmp(e, "0") != 0;
+}
 
 // ---------------------------------------------------------------- work clock
 // Every inner loop that matters for run time adds an operation count to g_ops. In the default
@@ -880,18 +884,23 @@ static void exactSmall() {
 // ---------------------------------------------------------------- main
 // ---------------------------------------------------------------- fb entry
 struct FbResult { bool exact = false, hasBest = false, hasCheap = false; vector<int> best, cheap; double tFirst = -1; string src; };
+static bool instanceLoaded = false;
+static void loadInstance() {
+    const Instance& I = g_inst;
+    N = I.N; L0 = I.L0; Bud = I.B; M = I.M;
+    Qt = I.Q; O = I.O; W = I.W; PO = I.PO;
+    Qsum = 0; for (int i = 0; i < N; ++i) Qsum += Qt[i];
+    Sm = I.S; Rm = I.R; edges = I.edges;
+    lo0 = I.lo; hi0 = I.hi;
+    instanceLoaded = true;
+}
 static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     FbResult res;
     T0 = start;
     if (const char* e = getenv("MERGED_SEED")) rng.seed(strtoull(e, nullptr, 10));
-    const Instance& I = g_inst;
-    N = I.N; L0 = I.L0; Bud = I.B; M = I.M;
-    Qt = I.Q; O = I.O; W = I.W; PO = I.PO;
-    for (int i = 0; i < N; ++i) Qsum += Qt[i];
-    Sm = I.S; Rm = I.R; edges = I.edges;
-    lo0 = I.lo; hi0 = I.hi;
+    if (!instanceLoaded) loadInstance();
     if (!buildStructure()) {
-        if (getenv("SB_LOG") || getenv("MERGED_LOG")) fprintf(stderr, "SB structure_infeasible\n");
+        if (envFlag("SB_LOG") || envFlag("MERGED_LOG")) fprintf(stderr, "SB structure_infeasible\n");
         return res;
     }
     smithRank.assign(N, 0);
@@ -902,14 +911,14 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
         tryOrder(ord, "smith");
     }
     buildBound();
-    if (getenv("SB_SELFTEST")) selfTest();
+    if (envFlag("SB_SELFTEST")) selfTest();
     auto finish = [&]() {
         if (best.has) { res.hasBest = true; res.best = best.p; }
         if (cheapest.has) { res.hasCheap = true; res.cheap = cheapest.p; }
         res.tFirst = firstFeasibleT; res.src = firstFeasibleSrc;
         return res;
     };
-    if (N <= 9 && !getenv("SB_NOEXACT")) {  // exhaustive with admissible bound pruning: optimal points
+    if (N <= 9 && !envFlag("SB_NOEXACT")) {  // exhaustive with admissible bound pruning: optimal points
         exactSmall();
         if (best.has) { res.exact = true; return finish(); }
     }
@@ -1618,7 +1627,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
         Hest = max(1.0, (double)Qsum + sAvg * (N - 1));
     }
     buildNeighbours();
-    if (getenv("ANNEAL_SELFTEST")) selfTest(edf);
+    if (envFlag("ANNEAL_SELFTEST")) selfTest(edf);
     vector<vector<int>> seeds; seeds.push_back(edf);
     for (auto& o : extraSeeds) seeds.push_back(o);
     vector<int> g;
@@ -1667,8 +1676,8 @@ int main() {
     double TL = 4.4;
     if (const char* e = getenv("SB_TIME")) TL = atof(e);      // alias used by solver-budget/tests.py
     if (const char* e = getenv("MERGED_TL")) TL = atof(e);
-    bool log_ = getenv("MERGED_LOG") != nullptr || getenv("SB_LOG") != nullptr;
-    if (const char* e = getenv("MERGED_DETERMINISTIC")) g_det = atoi(e) != 0;
+    bool log_ = envFlag("MERGED_LOG") || envFlag("SB_LOG");
+    if (envFlag("MERGED_DETERMINISTIC")) g_det = true;
     if (g_det) {
         // Deadlines are then measured in fitted work-seconds. The safety stop keeps a machine
         // that is slower than the reference container under the 5 s limit.
@@ -1677,20 +1686,33 @@ int main() {
         if (const char* e = getenv("MERGED_HARD_WALL")) g_hardWall = atof(e);
     }
     WKC(17, 8 * g_input.size());  // parsing (charge kept from when both namespaces parsed it)
-    bool noImprove = getenv("SB_NOIMPROVE") != nullptr;  // feasibility phase only (test harness)
+    bool noImprove = envFlag("SB_NOIMPROVE");  // feasibility phase only (test harness)
     parse::read(g_input, g_inst);
     vector<char>().swap(g_input);
     int n = g_inst.N;
     if (n <= 0) { printf("\n"); return 0; }
-    if (n == 1) { printf("1\n"); return 0; }
     for (int c = 0; c < WK_NCAT; ++c) g_w[c] = DET_PS[c] + DET_PS_N[c] * (ull)n / 500;
+    fb::loadInstance();  // populate validation state even when MERGED_NOFB skips fb::run()
+    if (n == 1) {
+        printf("1\n");
+        fflush(stdout);
+        if (log_) {
+            fb::Eval e = fb::evaluate({0});
+            bool ok = e.structural && e.C <= fb::Bud;
+            double pts = ok ? fb::pointsOf(e.G, e.C, e.E) : -1.0;
+            double tEnd = sinceStart();
+            fprintf(stderr, "MERGED n=1 exact=1 first_feasible_t=%.4f src=%s fb_end=%.3f an_start=%.3f sa_start=-1.000 an_repair=0 feasible=%d points=%.10f end=%.3f work_s=%.3f det=%d\n",
+                    ok ? tEnd : -1.0, ok ? "exact" : "none", tEnd, tEnd, (int)ok, pts, tEnd, workSeconds(), (int)g_det);
+        }
+        return 0;
+    }
 
     // Phase 1: feasibility front end (also exact for N <= 9)
     fb::FbResult f;
     // The front end only runs to its cutoff when it has no feasible order (it returns as soon as
     // it finds one), and its capped cost ILS is the stronger repair, so it keeps all but 0.35 s.
     // The annealing constructors and repair then run under hard deadlines in what remains.
-    if (!getenv("MERGED_NOFB")) f = fb::run(PROC_START, max(0.0, TL - 0.35));
+    if (!envFlag("MERGED_NOFB")) f = fb::run(PROC_START, max(0.0, TL - 0.35));
     double tFb = sinceStart();
 
     // Candidate check: both independent evaluators must accept, and the budget must hold.
@@ -1733,7 +1755,7 @@ int main() {
     if (log_)
         fprintf(stderr, "MERGED n=%d exact=%d first_feasible_t=%.4f src=%s fb_end=%.3f an_start=%.3f sa_start=%.3f an_repair=%d feasible=%d points=%.10f end=%.3f work_s=%.3f det=%d\n",
                 n, (int)f.exact, f.hasBest ? f.tFirst : (a.feasible ? an::tFirstFeasible : -1.0), f.hasBest ? f.src.c_str() : (a.feasible ? "anneal" : "none"), tFb, tAn0, a.tStart2, a.repairRounds, (int)feasible, bestPts, sinceStart(), workSeconds(), (int)g_det);
-    if (getenv("MERGED_WORKDUMP")) {
+    if (envFlag("MERGED_WORKDUMP")) {
         fprintf(stderr, "WORKDUMP end=%.4f n=%d", sinceStart(), n);
         for (int c = 0; c < WK_NCAT; ++c) fprintf(stderr, " %llu", g_cnt[c]);
         fprintf(stderr, "\n");
