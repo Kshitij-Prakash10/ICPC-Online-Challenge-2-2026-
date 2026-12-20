@@ -1,0 +1,6 @@
+{
+  "sanitizer_runs": 40,
+  "valid_outputs": 36,
+  "sanitizer_findings": 0,
+  "findings": []
+}

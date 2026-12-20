@@ -1,0 +1,2374 @@
+{
+  "suite": "development",
+  "timeout_s": 5.0,
+  "reproducibility": {
+    "timestamp_utc": "2026-12-20T18:24:36.965198+00:00",
+    "git_commit": "c34e471ca863633ec0ee42c1e58a37d6cd19bb7f",
+    "git_branch": "optimization/verification-and-integration",
+    "git_dirty": true,
+    "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "python": "3.12.16",
+    "platform": "Linux-6.18.65-x86_64-with-glibc2.39",
+    "cpu_count": 2,
+    "local_scorer_sha256": "b667d71cbbe894311f16f688139922a632a0dd3aace1f9dc83758a8df46cd22e",
+    "seeds_json_sha256": "f8598ae41de9ebd0300059ce1cda4545584d001dfdb94f02f0bff51b49b0b004",
+    "solvers": {
+      "merged": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_merged",
+        "binary_sha256": "18da4b89d07dfabbf92340e54948c26dc4859cba0d00d1e7183c184453c7b2b1",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-merged/main.cpp",
+        "source_sha256": "4e65f7ffae61e085b9cada6df2f01f48f63be5135af769278f5eefdcfa23816d"
+      },
+      "budget": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_budget",
+        "binary_sha256": "3d789aaaa88e49fd28223abd58957b5cbbe67929e0495f41820199c83a8be00e",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-budget/main.cpp",
+        "source_sha256": "887ddb013e2e96833d900e624a6d22939a1d5a50d08118b395a14aeda7309377"
+      },
+      "anneal": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_anneal",
+        "binary_sha256": "04640c86a11badd2e0fbd2b6a33cd474f071b30a6fdd4b7e668554eac4c7e734",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-anneal/main.cpp",
+        "source_sha256": "fbb55be35f263216fe8023329721fe33f421ac6bf8d27763a3c802aa6a14038f"
+      },
+      "path": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_path",
+        "binary_sha256": "4ca23cce2433c19eb0ad9bf602988bfe1193bf1a876673559fc50418ccc89c77",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-path/main.cpp",
+        "source_sha256": "2882a223698ae3019cda662b8cf5b82226d5df58691ffaf36396fc6a3e3ed0f0"
+      },
+      "exact": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_exact",
+        "binary_sha256": "b13b4c7b92147c274b38382a269146bbb27efaafb3fbf9b26f03bcd267b91368",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-exact/main.cpp",
+        "source_sha256": "e653b7be9271dd969870f4f065ceaf51f5857c0d9a87272706fe3f16c64cc8cb"
+      }
+    },
+    "options": {
+      "suite": "development",
+      "timeout_s": 5.0,
+      "seeds": "1",
+      "repeats": 1,
+      "alternate_order": true,
+      "deterministic": false,
+      "log_diagnostics": true,
+      "env": []
+    }
+  },
+  "summary": {
+    "solvers": {
+      "merged": {
+        "points": 740.1603614464,
+        "mean_points": 46.2600225904,
+        "valid": 16,
+        "valid_positive": 16,
+        "valid_zero": 0,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 16,
+        "status": {
+          "valid-positive": 16
+        },
+        "p50_s": 4.408017181000105,
+        "p90_s": 4.414441621000151,
+        "p95_s": 4.414591060000021,
+        "p99_s": 4.414591060000021,
+        "max_s": 4.414591060000021,
+        "peak_kib": 10304,
+        "family_points": {
+          "cost": 66.73618091140001,
+          "gain": 330.5258741495,
+          "risk": 210.1838306309,
+          "mixed": 132.71447575460002
+        },
+        "family_valid": {
+          "cost": "4/4",
+          "gain": "4/4",
+          "risk": "4/4",
+          "mixed": "4/4"
+        },
+        "phase_timing": {
+          "first_feasible_t": {
+            "count": 16,
+            "p50": 0.0015,
+            "p95": 0.0379,
+            "max": 0.0379
+          },
+          "fb_end_s": {
+            "count": 16,
+            "p50": 0.002,
+            "p95": 0.133,
+            "max": 0.133
+          },
+          "an_start_s": {
+            "count": 16,
+            "p50": 0.002,
+            "p95": 0.133,
+            "max": 0.133
+          },
+          "sa_start_s": {
+            "count": 12,
+            "p50": 0.009,
+            "p95": 0.202,
+            "max": 0.202
+          },
+          "work_s": {
+            "count": 16,
+            "p50": 3.244,
+            "p95": 3.413,
+            "max": 3.413
+          }
+        }
+      },
+      "budget": {
+        "points": 736.46527848,
+        "mean_points": 46.029079905,
+        "valid": 16,
+        "valid_positive": 16,
+        "valid_zero": 0,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 16,
+        "status": {
+          "valid-positive": 16
+        },
+        "p50_s": 4.407652248999511,
+        "p90_s": 4.4095366220008145,
+        "p95_s": 4.40990939799849,
+        "p99_s": 4.40990939799849,
+        "max_s": 4.40990939799849,
+        "peak_kib": 9060,
+        "family_points": {
+          "cost": 66.7337865445,
+          "gain": 328.935147766,
+          "risk": 209.20570988010002,
+          "mixed": 131.5906342894
+        },
+        "family_valid": {
+          "cost": "4/4",
+          "gain": "4/4",
+          "risk": "4/4",
+          "mixed": "4/4"
+        }
+      },
+      "anneal": {
+        "points": 740.4835300942,
+        "mean_points": 46.2802206308875,
+        "valid": 16,
+        "valid_positive": 16,
+        "valid_zero": 0,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 16,
+        "status": {
+          "valid-positive": 16
+        },
+        "p50_s": 4.408875737999551,
+        "p90_s": 4.413411298999563,
+        "p95_s": 4.4173155360003875,
+        "p99_s": 4.4173155360003875,
+        "max_s": 4.4173155360003875,
+        "peak_kib": 8064,
+        "family_points": {
+          "cost": 66.7329186197,
+          "gain": 330.44338793910003,
+          "risk": 210.25451727130002,
+          "mixed": 133.0527062641
+        },
+        "family_valid": {
+          "cost": "4/4",
+          "gain": "4/4",
+          "risk": "4/4",
+          "mixed": "4/4"
+        }
+      },
+      "path": {
+        "points": 737.6412366452,
+        "mean_points": 46.102577290325,
+        "valid": 16,
+        "valid_positive": 16,
+        "valid_zero": 0,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 16,
+        "status": {
+          "valid-positive": 16
+        },
+        "p50_s": 1.4657991290005157,
+        "p90_s": 4.410480529999404,
+        "p95_s": 4.416888044001098,
+        "p99_s": 4.416888044001098,
+        "max_s": 4.416888044001098,
+        "peak_kib": 5760,
+        "family_points": {
+          "cost": 66.6145639847,
+          "gain": 329.8832995042,
+          "risk": 209.7192571698,
+          "mixed": 131.4241159865
+        },
+        "family_valid": {
+          "cost": "4/4",
+          "gain": "4/4",
+          "risk": "4/4",
+          "mixed": "4/4"
+        }
+      },
+      "exact": {
+        "points": 734.9551796868,
+        "mean_points": 45.934698730425,
+        "valid": 16,
+        "valid_positive": 16,
+        "valid_zero": 0,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 16,
+        "status": {
+          "valid-positive": 16
+        },
+        "p50_s": 4.408196661001057,
+        "p90_s": 4.41066460500042,
+        "p95_s": 4.411095998999372,
+        "p99_s": 4.411095998999372,
+        "max_s": 4.411095998999372,
+        "peak_kib": 6016,
+        "family_points": {
+          "cost": 66.6816179537,
+          "gain": 329.0118702544,
+          "risk": 208.63070456699998,
+          "mixed": 130.6309869117
+        },
+        "family_valid": {
+          "cost": "4/4",
+          "gain": "4/4",
+          "risk": "4/4",
+          "mixed": "4/4"
+        }
+      }
+    },
+    "pairwise": {
+      "merged minus budget": {
+        "points": 3.695082966399994,
+        "mean_diff": 0.23094268539999963,
+        "se_diff": 0.0966052307574659,
+        "ci95_low": 0.06557065029999998,
+        "ci95_high": 0.4349312871124995,
+        "wins": 9,
+        "losses": 0,
+        "ties": 7,
+        "median": 0.0011971834500013045,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 1.0528596768000007,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.002394366900002609,
+          "gain": 1.590726383499998,
+          "risk": 0.9781207507999952,
+          "mixed": 1.1238414651999982
+        }
+      },
+      "merged minus anneal": {
+        "points": -0.3231686477999993,
+        "mean_diff": -0.020198040487499958,
+        "se_diff": 0.026871719247924943,
+        "ci95_low": -0.08014675576249952,
+        "ci95_high": 0.022959478224998664,
+        "wins": 4,
+        "losses": 3,
+        "ties": 9,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": -0.3587740860999986,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "best_gain": {
+          "diff": 0.16653212309999788,
+          "case": "gain-n120-s1103@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.0032622917000004747,
+          "gain": 0.08248621039999904,
+          "risk": -0.07068664039999817,
+          "mixed": -0.33823050950000066
+        }
+      },
+      "merged minus path": {
+        "points": 2.519124801199993,
+        "mean_diff": 0.15744530007499957,
+        "se_diff": 0.06960885504679222,
+        "ci95_low": 0.05080367504375016,
+        "ci95_high": 0.3085324258312492,
+        "wins": 8,
+        "losses": 0,
+        "ties": 8,
+        "median": 0.006106807049999219,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 1.071626965300002,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.1216169266999998,
+          "gain": 0.6425746452999874,
+          "risk": 0.4645734611000023,
+          "mixed": 1.2903597681000036
+        }
+      },
+      "merged minus exact": {
+        "points": 5.205181759600007,
+        "mean_diff": 0.32532385997500046,
+        "se_diff": 0.1391977507187421,
+        "ci95_low": 0.09324658672499964,
+        "ci95_high": 0.6096244017312485,
+        "wins": 10,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.05113343195000031,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 1.8594952742000004,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.054562957700001746,
+          "gain": 1.5140038951000037,
+          "risk": 1.5531260639000024,
+          "mixed": 2.0834888428999996
+        }
+      },
+      "budget minus anneal": {
+        "points": -4.018251614199993,
+        "mean_diff": -0.2511407258874996,
+        "se_diff": 0.11276900001320114,
+        "ci95_low": -0.4869569858562488,
+        "ci95_high": -0.05977570803749899,
+        "wins": 1,
+        "losses": 8,
+        "ties": 7,
+        "median": -5.547195000055183e-05,
+        "worst_regression": {
+          "diff": -1.4116337628999993,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "best_gain": {
+          "diff": 0.0009788686999989693,
+          "case": "cost-n500-s104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.0008679247999978656,
+          "gain": -1.508240173099999,
+          "risk": -1.0488073911999933,
+          "mixed": -1.4620719746999988
+        }
+      },
+      "budget minus path": {
+        "points": -1.1759581652000008,
+        "mean_diff": -0.07349738532500005,
+        "se_diff": 0.05160146327090414,
+        "ci95_low": -0.1818324134875009,
+        "ci95_high": 0.012788148656251108,
+        "wins": 4,
+        "losses": 5,
+        "ties": 7,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": -0.5591669382000077,
+          "case": "gain-n120-s1103@s1"
+        },
+        "best_gain": {
+          "diff": 0.14775101440000427,
+          "case": "mixed-n120-s3103@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.11922255979999719,
+          "gain": -0.9481517382000106,
+          "risk": -0.5135472896999929,
+          "mixed": 0.16651830290000547
+        }
+      },
+      "budget minus exact": {
+        "points": 1.5100987932000134,
+        "mean_diff": 0.09438117457500084,
+        "se_diff": 0.05924739397530057,
+        "ci95_low": 0.0019009405437482307,
+        "ci95_high": 0.22789045499375127,
+        "wins": 9,
+        "losses": 1,
+        "ties": 6,
+        "median": 0.020568906599999437,
+        "worst_regression": {
+          "diff": -0.22811306700000955,
+          "case": "gain-n120-s1103@s1"
+        },
+        "best_gain": {
+          "diff": 0.8066355973999997,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.05216859079999914,
+          "gain": -0.0767224883999944,
+          "risk": 0.5750053131000072,
+          "mixed": 0.9596473777000014
+        }
+      },
+      "anneal minus path": {
+        "points": 2.8422934489999925,
+        "mean_diff": 0.17764334056249953,
+        "se_diff": 0.09223361771252304,
+        "ci95_low": 0.041904954406249306,
+        "ci95_high": 0.38245418471249915,
+        "wins": 8,
+        "losses": 0,
+        "ties": 8,
+        "median": 0.006106807049999219,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 1.4304010514000005,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.11835463499999932,
+          "gain": 0.5600884348999884,
+          "risk": 0.5352601015000005,
+          "mixed": 1.6285902776000043
+        }
+      },
+      "anneal minus exact": {
+        "points": 5.528350407400007,
+        "mean_diff": 0.3455219004625004,
+        "se_diff": 0.16035423118876618,
+        "ci95_low": 0.08787803142500294,
+        "ci95_high": 0.6774073275187487,
+        "wins": 10,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.04950228610000007,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 2.218269360299999,
+          "case": "mixed-n500-s3104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": 0.05130066600000127,
+          "gain": 1.4315176847000046,
+          "risk": 1.6238127043000006,
+          "mixed": 2.4217193524000002
+        }
+      },
+      "path minus exact": {
+        "points": 2.6860569584000142,
+        "mean_diff": 0.1678785599000009,
+        "se_diff": 0.07734598788136264,
+        "ci95_low": 0.03862301126874945,
+        "ci95_high": 0.3322113206375005,
+        "wins": 8,
+        "losses": 2,
+        "ties": 6,
+        "median": 0.002630382949998733,
+        "worst_regression": {
+          "diff": -0.05720811619999999,
+          "case": "cost-n500-s104@s1"
+        },
+        "best_gain": {
+          "diff": 0.9668610495000038,
+          "case": "risk-n500-s2104@s1"
+        },
+        "validity_transitions": {
+          "both_valid": 16,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "cost": -0.06705396899999805,
+          "gain": 0.8714292498000162,
+          "risk": 1.0885526028,
+          "mixed": 0.793129074799996
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "status": "valid-positive",
+      "points": 18.4479874086,
+      "elapsed_s": 0.007533396999860997,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=8 exact=1 first_feasible_t=0.0010 src=exact fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=18.4479874086 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 12747036023,
+        "budget": 12747036023,
+        "gain": 187.637,
+        "risk": 3.565
+      },
+      "diagnostics": {
+        "n": 8,
+        "exact": 1,
+        "first_feasible_t": 0.001,
+        "src": "exact",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 18.4479874086,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "cost-n8-s101",
+      "family": "cost",
+      "n": 8,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.4479874086,
+      "elapsed_s": 0.007545701999333687,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 12747036023,
+        "budget": 12747036023,
+        "gain": 187.637,
+        "risk": 3.565
+      },
+      "case": "cost-n8-s101",
+      "family": "cost",
+      "n": 8,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.4479874086,
+      "elapsed_s": 4.407261360998746,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 12747036023,
+        "budget": 12747036023,
+        "gain": 187.637,
+        "risk": 3.565
+      },
+      "case": "cost-n8-s101",
+      "family": "cost",
+      "n": 8,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.4479874086,
+      "elapsed_s": 0.00955750100001751,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 12747036023,
+        "budget": 12747036023,
+        "gain": 187.637,
+        "risk": 3.565
+      },
+      "case": "cost-n8-s101",
+      "family": "cost",
+      "n": 8,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.4479874086,
+      "elapsed_s": 0.007657652000489179,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 12747036023,
+        "budget": 12747036023,
+        "gain": 187.637,
+        "risk": 3.565
+      },
+      "case": "cost-n8-s101",
+      "family": "cost",
+      "n": 8,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9421543337,
+      "elapsed_s": 4.40677676300038,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=40 exact=0 first_feasible_t=0.0011 src=edf-smith fb_end=0.001 an_start=0.001 sa_start=0.002 an_repair=0 feasible=1 points=17.9421543337 end=4.400 work_s=3.279 det=0\n",
+      "score_meta": {
+        "cost": 144265612758,
+        "budget": 149020847150,
+        "gain": 1051.078,
+        "risk": 19.835
+      },
+      "diagnostics": {
+        "n": 40,
+        "exact": 0,
+        "first_feasible_t": 0.0011,
+        "src": "edf-smith",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": 0.002,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 17.9421543337,
+        "internal_end_s": 4.4,
+        "work_s": 3.279,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "cost-n40-s102",
+      "family": "cost",
+      "n": 40,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9421543337,
+      "elapsed_s": 4.40872607700112,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 144265612758,
+        "budget": 149020847150,
+        "gain": 1051.078,
+        "risk": 19.835
+      },
+      "case": "cost-n40-s102",
+      "family": "cost",
+      "n": 40,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9421543337,
+      "elapsed_s": 4.408875737999551,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 144265612758,
+        "budget": 149020847150,
+        "gain": 1051.078,
+        "risk": 19.835
+      },
+      "case": "cost-n40-s102",
+      "family": "cost",
+      "n": 40,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9421543337,
+      "elapsed_s": 0.7720445769991784,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 144265612758,
+        "budget": 149020847150,
+        "gain": 1051.078,
+        "risk": 19.835
+      },
+      "case": "cost-n40-s102",
+      "family": "cost",
+      "n": 40,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9421543337,
+      "elapsed_s": 4.411095998999372,
+      "peak_kib": 1920,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 144265612758,
+        "budget": 149020847150,
+        "gain": 1051.078,
+        "risk": 19.835
+      },
+      "case": "cost-n40-s102",
+      "family": "cost",
+      "n": 40,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9957006747,
+      "elapsed_s": 4.4092097009997815,
+      "peak_kib": 2856,
+      "detail": "",
+      "stderr": "MERGED n=120 exact=0 first_feasible_t=0.0026 src=edf-smith fb_end=0.011 an_start=0.011 sa_start=0.015 an_repair=0 feasible=1 points=17.9957006747 end=4.401 work_s=3.209 det=0\n",
+      "score_meta": {
+        "cost": 1083668470616,
+        "budget": 1147448920975,
+        "gain": 3228.581,
+        "risk": 60.65
+      },
+      "diagnostics": {
+        "n": 120,
+        "exact": 0,
+        "first_feasible_t": 0.0026,
+        "src": "edf-smith",
+        "fb_end_s": 0.011,
+        "an_start_s": 0.011,
+        "sa_start_s": 0.015,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 17.9957006747,
+        "internal_end_s": 4.401,
+        "work_s": 3.209,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "cost-n120-s103",
+      "family": "cost",
+      "n": 120,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9955897308,
+      "elapsed_s": 4.407381344000896,
+      "peak_kib": 2832,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1083829760320,
+        "budget": 1147448920975,
+        "gain": 3229.742,
+        "risk": 60.644
+      },
+      "case": "cost-n120-s103",
+      "family": "cost",
+      "n": 120,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9957006747,
+      "elapsed_s": 4.4094696619995375,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1083668470616,
+        "budget": 1147448920975,
+        "gain": 3228.581,
+        "risk": 60.65
+      },
+      "case": "cost-n120-s103",
+      "family": "cost",
+      "n": 120,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9834870606,
+      "elapsed_s": 3.9638059270000667,
+      "peak_kib": 2048,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1084055743250,
+        "budget": 1147448920975,
+        "gain": 3224.964,
+        "risk": 60.63
+      },
+      "case": "cost-n120-s103",
+      "family": "cost",
+      "n": 120,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 17.9933329134,
+      "elapsed_s": 4.408501554000395,
+      "peak_kib": 2304,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1083737398161,
+        "budget": 1147448920975,
+        "gain": 3227.751,
+        "risk": 60.642
+      },
+      "case": "cost-n120-s103",
+      "family": "cost",
+      "n": 120,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.3503384944,
+      "elapsed_s": 4.411445215999265,
+      "peak_kib": 10304,
+      "detail": "",
+      "stderr": "MERGED n=500 exact=0 first_feasible_t=0.0379 src=greedy fb_end=0.133 an_start=0.133 sa_start=0.202 an_repair=0 feasible=1 points=12.3503384944 end=4.402 work_s=3.328 det=0\n",
+      "score_meta": {
+        "cost": 14452032201142,
+        "budget": 15506725926875,
+        "gain": 13706.529,
+        "risk": 252.36
+      },
+      "diagnostics": {
+        "n": 500,
+        "exact": 0,
+        "first_feasible_t": 0.0379,
+        "src": "greedy",
+        "fb_end_s": 0.133,
+        "an_start_s": 0.133,
+        "sa_start_s": 0.202,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 12.3503384944,
+        "internal_end_s": 4.402,
+        "work_s": 3.328,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "cost-n500-s104",
+      "family": "cost",
+      "n": 500,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.3480550714,
+      "elapsed_s": 4.4095366220008145,
+      "peak_kib": 9060,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 14443736991161,
+        "budget": 15506725926875,
+        "gain": 13683.684,
+        "risk": 252.428
+      },
+      "case": "cost-n500-s104",
+      "family": "cost",
+      "n": 500,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.3470762027,
+      "elapsed_s": 4.413411298999563,
+      "peak_kib": 7808,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 14453205882013,
+        "budget": 15506725926875,
+        "gain": 13699.7,
+        "risk": 252.367
+      },
+      "case": "cost-n500-s104",
+      "family": "cost",
+      "n": 500,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.2409351818,
+      "elapsed_s": 4.4098509089999425,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 14561616831605,
+        "budget": 15506725926875,
+        "gain": 13654.864,
+        "risk": 252.615
+      },
+      "case": "cost-n500-s104",
+      "family": "cost",
+      "n": 500,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 12.298143298,
+      "elapsed_s": 4.409342235001532,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 14470486327795,
+        "budget": 15506725926875,
+        "gain": 13621.801,
+        "risk": 252.799
+      },
+      "case": "cost-n500-s104",
+      "family": "cost",
+      "n": 500,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 95.0166529051,
+      "elapsed_s": 0.009667479998825002,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=8 exact=1 first_feasible_t=0.0010 src=exact fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=95.0166529051 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 7318082564,
+        "budget": 1000000000000000,
+        "gain": 654.993,
+        "risk": 3.588
+      },
+      "diagnostics": {
+        "n": 8,
+        "exact": 1,
+        "first_feasible_t": 0.001,
+        "src": "exact",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 95.0166529051,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "gain-n8-s1101",
+      "family": "gain",
+      "n": 8,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 95.0166529051,
+      "elapsed_s": 0.009765430999323144,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 7318082564,
+        "budget": 1000000000000000,
+        "gain": 654.993,
+        "risk": 3.588
+      },
+      "case": "gain-n8-s1101",
+      "family": "gain",
+      "n": 8,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 95.0166529051,
+      "elapsed_s": 4.408874176000609,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 7318082564,
+        "budget": 1000000000000000,
+        "gain": 654.993,
+        "risk": 3.588
+      },
+      "case": "gain-n8-s1101",
+      "family": "gain",
+      "n": 8,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 95.0166529051,
+      "elapsed_s": 0.009511895999821718,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 7318082564,
+        "budget": 1000000000000000,
+        "gain": 654.993,
+        "risk": 3.588
+      },
+      "case": "gain-n8-s1101",
+      "family": "gain",
+      "n": 8,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 95.0166529051,
+      "elapsed_s": 0.010133957001016825,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 7318082564,
+        "budget": 1000000000000000,
+        "gain": 654.993,
+        "risk": 3.588
+      },
+      "case": "gain-n8-s1101",
+      "family": "gain",
+      "n": 8,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 91.962111594,
+      "elapsed_s": 4.408793537999372,
+      "peak_kib": 2584,
+      "detail": "",
+      "stderr": "MERGED n=40 exact=0 first_feasible_t=0.0011 src=edf fb_end=0.002 an_start=0.002 sa_start=0.002 an_repair=0 feasible=1 points=91.9621115940 end=4.400 work_s=3.223 det=0\n",
+      "score_meta": {
+        "cost": 113332884839,
+        "budget": 1000000000000000,
+        "gain": 3642.659,
+        "risk": 19.874
+      },
+      "diagnostics": {
+        "n": 40,
+        "exact": 0,
+        "first_feasible_t": 0.0011,
+        "src": "edf",
+        "fb_end_s": 0.002,
+        "an_start_s": 0.002,
+        "sa_start_s": 0.002,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 91.962111594,
+        "internal_end_s": 4.4,
+        "work_s": 3.223,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "gain-n40-s1102",
+      "family": "gain",
+      "n": 40,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 91.962111594,
+      "elapsed_s": 4.408702995999192,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113332884839,
+        "budget": 1000000000000000,
+        "gain": 3642.659,
+        "risk": 19.874
+      },
+      "case": "gain-n40-s1102",
+      "family": "gain",
+      "n": 40,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 91.962111594,
+      "elapsed_s": 4.40827717799948,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113332884839,
+        "budget": 1000000000000000,
+        "gain": 3642.659,
+        "risk": 19.874
+      },
+      "case": "gain-n40-s1102",
+      "family": "gain",
+      "n": 40,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 91.962111594,
+      "elapsed_s": 1.4657991290005157,
+      "peak_kib": 1664,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113332884839,
+        "budget": 1000000000000000,
+        "gain": 3642.659,
+        "risk": 19.874
+      },
+      "case": "gain-n40-s1102",
+      "family": "gain",
+      "n": 40,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 91.8715313227,
+      "elapsed_s": 4.41066460500042,
+      "peak_kib": 2048,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 112228432827,
+        "budget": 1000000000000000,
+        "gain": 3637.192,
+        "risk": 19.89
+      },
+      "case": "gain-n40-s1102",
+      "family": "gain",
+      "n": 40,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 85.6710502701,
+      "elapsed_s": 4.407365979999668,
+      "peak_kib": 2876,
+      "detail": "",
+      "stderr": "MERGED n=120 exact=0 first_feasible_t=0.0021 src=edf fb_end=0.005 an_start=0.005 sa_start=0.009 an_repair=0 feasible=1 points=85.6710502701 end=4.401 work_s=3.324 det=0\n",
+      "score_meta": {
+        "cost": 1157761530259,
+        "budget": 1000000000000000,
+        "gain": 11345.325,
+        "risk": 60.807
+      },
+      "diagnostics": {
+        "n": 120,
+        "exact": 0,
+        "first_feasible_t": 0.0021,
+        "src": "edf",
+        "fb_end_s": 0.005,
+        "an_start_s": 0.005,
+        "sa_start_s": 0.009,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 85.6710502701,
+        "internal_end_s": 4.401,
+        "work_s": 3.324,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "gain-n120-s1103",
+      "family": "gain",
+      "n": 120,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 84.8457053895,
+      "elapsed_s": 4.408180939999511,
+      "peak_kib": 2832,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1127889737525,
+        "budget": 1000000000000000,
+        "gain": 11174.112,
+        "risk": 60.637
+      },
+      "case": "gain-n120-s1103",
+      "family": "gain",
+      "n": 120,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 85.504518147,
+      "elapsed_s": 4.408281508000073,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1170757740852,
+        "budget": 1000000000000000,
+        "gain": 11310.865,
+        "risk": 60.766
+      },
+      "case": "gain-n120-s1103",
+      "family": "gain",
+      "n": 120,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 85.4048723277,
+      "elapsed_s": 4.408124129000498,
+      "peak_kib": 2048,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1122361809205,
+        "budget": 1000000000000000,
+        "gain": 11289.205,
+        "risk": 60.739
+      },
+      "case": "gain-n120-s1103",
+      "family": "gain",
+      "n": 120,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 85.0738184565,
+      "elapsed_s": 4.407257909999316,
+      "peak_kib": 2304,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1130759009998,
+        "budget": 1000000000000000,
+        "gain": 11225.001,
+        "risk": 60.792
+      },
+      "case": "gain-n120-s1103",
+      "family": "gain",
+      "n": 120,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.8760593803,
+      "elapsed_s": 4.414441621000151,
+      "peak_kib": 10164,
+      "detail": "",
+      "stderr": "MERGED n=500 exact=0 first_feasible_t=0.0230 src=edf fb_end=0.082 an_start=0.082 sa_start=0.176 an_repair=0 feasible=1 points=57.8760593803 end=4.405 work_s=3.336 det=0\n",
+      "score_meta": {
+        "cost": 16766585141554,
+        "budget": 1000000000000000,
+        "gain": 48258.663,
+        "risk": 253.832
+      },
+      "diagnostics": {
+        "n": 500,
+        "exact": 0,
+        "first_feasible_t": 0.023,
+        "src": "edf",
+        "fb_end_s": 0.082,
+        "an_start_s": 0.082,
+        "sa_start_s": 0.176,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 57.8760593803,
+        "internal_end_s": 4.405,
+        "work_s": 3.336,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "gain-n500-s1104",
+      "family": "gain",
+      "n": 500,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.1106778774,
+      "elapsed_s": 4.407626721998895,
+      "peak_kib": 9024,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 16654063193559,
+        "budget": 1000000000000000,
+        "gain": 47346.815,
+        "risk": 254.202
+      },
+      "case": "gain-n500-s1104",
+      "family": "gain",
+      "n": 500,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.960105293,
+      "elapsed_s": 4.411690799001008,
+      "peak_kib": 8064,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 16687503160679,
+        "budget": 1000000000000000,
+        "gain": 48351.754,
+        "risk": 253.789
+      },
+      "case": "gain-n500-s1104",
+      "family": "gain",
+      "n": 500,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.4996626774,
+      "elapsed_s": 4.410480529999404,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15592839120149,
+        "budget": 1000000000000000,
+        "gain": 47719.404,
+        "risk": 253.94
+      },
+      "case": "gain-n500-s1104",
+      "family": "gain",
+      "n": 500,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.0498675701,
+      "elapsed_s": 4.407516442999622,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 16808592801499,
+        "budget": 1000000000000000,
+        "gain": 47285.498,
+        "risk": 254.228
+      },
+      "case": "gain-n500-s1104",
+      "family": "gain",
+      "n": 500,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.9079457134,
+      "elapsed_s": 0.009910523000144167,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=8 exact=1 first_feasible_t=0.0009 src=exact fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=57.9079457134 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 8296311546,
+        "budget": 1000000000000000,
+        "gain": 192.381,
+        "risk": 1.679
+      },
+      "diagnostics": {
+        "n": 8,
+        "exact": 1,
+        "first_feasible_t": 0.0009,
+        "src": "exact",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 57.9079457134,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "risk-n8-s2101",
+      "family": "risk",
+      "n": 8,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.9079457134,
+      "elapsed_s": 0.007394225000098231,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 8296311546,
+        "budget": 1000000000000000,
+        "gain": 192.381,
+        "risk": 1.679
+      },
+      "case": "risk-n8-s2101",
+      "family": "risk",
+      "n": 8,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.9079457134,
+      "elapsed_s": 4.409348954999587,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 8296311546,
+        "budget": 1000000000000000,
+        "gain": 192.381,
+        "risk": 1.679
+      },
+      "case": "risk-n8-s2101",
+      "family": "risk",
+      "n": 8,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.9079457134,
+      "elapsed_s": 0.009677869000370265,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 8296311546,
+        "budget": 1000000000000000,
+        "gain": 192.381,
+        "risk": 1.679
+      },
+      "case": "risk-n8-s2101",
+      "family": "risk",
+      "n": 8,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 57.9079457134,
+      "elapsed_s": 0.007476624999981141,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 8296311546,
+        "budget": 1000000000000000,
+        "gain": 192.381,
+        "risk": 1.679
+      },
+      "case": "risk-n8-s2101",
+      "family": "risk",
+      "n": 8,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 51.9818490956,
+      "elapsed_s": 4.40720933800003,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=40 exact=0 first_feasible_t=0.0011 src=edf fb_end=0.002 an_start=0.002 sa_start=0.002 an_repair=0 feasible=1 points=51.9818490956 end=4.400 work_s=3.244 det=0\n",
+      "score_meta": {
+        "cost": 106423317522,
+        "budget": 1000000000000000,
+        "gain": 1053.682,
+        "risk": 3.619
+      },
+      "diagnostics": {
+        "n": 40,
+        "exact": 0,
+        "first_feasible_t": 0.0011,
+        "src": "edf",
+        "fb_end_s": 0.002,
+        "an_start_s": 0.002,
+        "sa_start_s": 0.002,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 51.9818490956,
+        "internal_end_s": 4.4,
+        "work_s": 3.244,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "risk-n40-s2102",
+      "family": "risk",
+      "n": 40,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 51.9770714451,
+      "elapsed_s": 4.40990939799849,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 107725503410,
+        "budget": 1000000000000000,
+        "gain": 1056.654,
+        "risk": 4.139
+      },
+      "case": "risk-n40-s2102",
+      "family": "risk",
+      "n": 40,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 51.9818490956,
+      "elapsed_s": 4.408412462998967,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 106423317522,
+        "budget": 1000000000000000,
+        "gain": 1053.682,
+        "risk": 3.619
+      },
+      "case": "risk-n40-s2102",
+      "family": "risk",
+      "n": 40,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 51.9818490956,
+      "elapsed_s": 1.4515273699998943,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 106423317522,
+        "budget": 1000000000000000,
+        "gain": 1053.682,
+        "risk": 3.619
+      },
+      "case": "risk-n40-s2102",
+      "family": "risk",
+      "n": 40,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 51.9317774281,
+      "elapsed_s": 4.408797001999119,
+      "peak_kib": 2048,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 107504216456,
+        "budget": 1000000000000000,
+        "gain": 1044.588,
+        "risk": 2.645
+      },
+      "case": "risk-n40-s2102",
+      "family": "risk",
+      "n": 40,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.9915362914,
+      "elapsed_s": 4.408017181000105,
+      "peak_kib": 2848,
+      "detail": "",
+      "stderr": "MERGED n=120 exact=0 first_feasible_t=0.0022 src=edf fb_end=0.005 an_start=0.005 sa_start=0.009 an_repair=0 feasible=1 points=50.9915362914 end=4.401 work_s=3.413 det=0\n",
+      "score_meta": {
+        "cost": 984455063446,
+        "budget": 1000000000000000,
+        "gain": 3207.866,
+        "risk": 4.868
+      },
+      "diagnostics": {
+        "n": 120,
+        "exact": 0,
+        "first_feasible_t": 0.0022,
+        "src": "edf",
+        "fb_end_s": 0.005,
+        "an_start_s": 0.005,
+        "sa_start_s": 0.009,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 50.9915362914,
+        "internal_end_s": 4.401,
+        "work_s": 3.413,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "risk-n120-s2103",
+      "family": "risk",
+      "n": 120,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.850471419,
+      "elapsed_s": 4.408550723999724,
+      "peak_kib": 2832,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 980355734876,
+        "budget": 1000000000000000,
+        "gain": 3209.083,
+        "risk": 6.321
+      },
+      "case": "risk-n120-s2103",
+      "family": "risk",
+      "n": 120,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.9450801179,
+      "elapsed_s": 4.408556491000127,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 979420409072,
+        "budget": 1000000000000000,
+        "gain": 3213.669,
+        "risk": 5.64
+      },
+      "case": "risk-n120-s2103",
+      "family": "risk",
+      "n": 120,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.883210309,
+      "elapsed_s": 4.407700973999454,
+      "peak_kib": 2048,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 978689297564,
+        "budget": 1000000000000000,
+        "gain": 3205.163,
+        "risk": 5.788
+      },
+      "case": "risk-n120-s2103",
+      "family": "risk",
+      "n": 120,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 50.8115904232,
+      "elapsed_s": 4.4082763669994165,
+      "peak_kib": 2304,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 973422845197,
+        "budget": 1000000000000000,
+        "gain": 3219.372,
+        "risk": 7.263
+      },
+      "case": "risk-n120-s2103",
+      "family": "risk",
+      "n": 120,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 49.3024995305,
+      "elapsed_s": 4.414591060000021,
+      "peak_kib": 10168,
+      "detail": "",
+      "stderr": "MERGED n=500 exact=0 first_feasible_t=0.0250 src=edf fb_end=0.097 an_start=0.097 sa_start=0.175 an_repair=0 feasible=1 points=49.3024995305 end=4.405 work_s=3.244 det=0\n",
+      "score_meta": {
+        "cost": 15887252559150,
+        "budget": 1000000000000000,
+        "gain": 13343.841,
+        "risk": 15.806
+      },
+      "diagnostics": {
+        "n": 500,
+        "exact": 0,
+        "first_feasible_t": 0.025,
+        "src": "edf",
+        "fb_end_s": 0.097,
+        "an_start_s": 0.097,
+        "sa_start_s": 0.175,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 49.3024995305,
+        "internal_end_s": 4.405,
+        "work_s": 3.244,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "risk-n500-s2104",
+      "family": "risk",
+      "n": 500,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 48.4702213026,
+      "elapsed_s": 4.407652248999511,
+      "peak_kib": 8992,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15878182337839,
+        "budget": 1000000000000000,
+        "gain": 13291.588,
+        "risk": 23.655
+      },
+      "case": "risk-n500-s2104",
+      "family": "risk",
+      "n": 500,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 49.4196423444,
+      "elapsed_s": 4.4173155360003875,
+      "peak_kib": 8064,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15696252639963,
+        "budget": 1000000000000000,
+        "gain": 13384.252,
+        "risk": 15.231
+      },
+      "case": "risk-n500-s2104",
+      "family": "risk",
+      "n": 500,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 48.9462520518,
+      "elapsed_s": 4.416888044001098,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 14765169783330,
+        "budget": 1000000000000000,
+        "gain": 13299.333,
+        "risk": 19.424
+      },
+      "case": "risk-n500-s2104",
+      "family": "risk",
+      "n": 500,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 47.9793910023,
+      "elapsed_s": 4.40709097799845,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 14212900628204,
+        "budget": 1000000000000000,
+        "gain": 13301.854,
+        "risk": 29.708
+      },
+      "case": "risk-n500-s2104",
+      "family": "risk",
+      "n": 500,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.8597264436,
+      "elapsed_s": 0.009829742999500013,
+      "peak_kib": 2584,
+      "detail": "",
+      "stderr": "MERGED n=8 exact=1 first_feasible_t=0.0010 src=exact fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=35.8597264436 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 13497663002,
+        "budget": 13947585102,
+        "gain": 648.498,
+        "risk": 6.539
+      },
+      "diagnostics": {
+        "n": 8,
+        "exact": 1,
+        "first_feasible_t": 0.001,
+        "src": "exact",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 35.8597264436,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "mixed-n8-s3101",
+      "family": "mixed",
+      "n": 8,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.8597264436,
+      "elapsed_s": 0.007469394999134238,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 13497663002,
+        "budget": 13947585102,
+        "gain": 648.498,
+        "risk": 6.539
+      },
+      "case": "mixed-n8-s3101",
+      "family": "mixed",
+      "n": 8,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.8597264436,
+      "elapsed_s": 4.408435940000345,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 13497663002,
+        "budget": 13947585102,
+        "gain": 648.498,
+        "risk": 6.539
+      },
+      "case": "mixed-n8-s3101",
+      "family": "mixed",
+      "n": 8,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.8597264436,
+      "elapsed_s": 0.011824874000012642,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 13497663002,
+        "budget": 13947585102,
+        "gain": 648.498,
+        "risk": 6.539
+      },
+      "case": "mixed-n8-s3101",
+      "family": "mixed",
+      "n": 8,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 35.8597264436,
+      "elapsed_s": 0.007414268999127671,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 13497663002,
+        "budget": 13947585102,
+        "gain": 648.498,
+        "risk": 6.539
+      },
+      "case": "mixed-n8-s3101",
+      "family": "mixed",
+      "n": 8,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 33.5750604878,
+      "elapsed_s": 4.409068835999278,
+      "peak_kib": 2596,
+      "detail": "",
+      "stderr": "MERGED n=40 exact=0 first_feasible_t=0.0015 src=edf fb_end=0.002 an_start=0.002 sa_start=0.002 an_repair=0 feasible=1 points=33.5750604878 end=4.400 work_s=3.351 det=0\n",
+      "score_meta": {
+        "cost": 100477237207,
+        "budget": 103975251914,
+        "gain": 3580.58,
+        "risk": 35.274
+      },
+      "diagnostics": {
+        "n": 40,
+        "exact": 0,
+        "first_feasible_t": 0.0015,
+        "src": "edf",
+        "fb_end_s": 0.002,
+        "an_start_s": 0.002,
+        "sa_start_s": 0.002,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 33.5750604878,
+        "internal_end_s": 4.4,
+        "work_s": 3.351,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "mixed-n40-s3102",
+      "family": "mixed",
+      "n": 40,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 33.5750604878,
+      "elapsed_s": 4.408036265998817,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 100477237207,
+        "budget": 103975251914,
+        "gain": 3580.58,
+        "risk": 35.274
+      },
+      "case": "mixed-n40-s3102",
+      "family": "mixed",
+      "n": 40,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 33.5750604878,
+      "elapsed_s": 4.409012951000477,
+      "peak_kib": 5888,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 100477237207,
+        "budget": 103975251914,
+        "gain": 3580.58,
+        "risk": 35.274
+      },
+      "case": "mixed-n40-s3102",
+      "family": "mixed",
+      "n": 40,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 33.5750604878,
+      "elapsed_s": 1.034510916999352,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 100477237207,
+        "budget": 103975251914,
+        "gain": 3580.58,
+        "risk": 35.274
+      },
+      "case": "mixed-n40-s3102",
+      "family": "mixed",
+      "n": 40,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 33.5750604878,
+      "elapsed_s": 4.40827988700039,
+      "peak_kib": 2048,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 100477237207,
+        "budget": 103975251914,
+        "gain": 3580.58,
+        "risk": 35.274
+      },
+      "case": "mixed-n40-s3102",
+      "family": "mixed",
+      "n": 40,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 32.138700002,
+      "elapsed_s": 4.409543866999229,
+      "peak_kib": 2840,
+      "detail": "",
+      "stderr": "MERGED n=120 exact=0 first_feasible_t=0.0022 src=edf fb_end=0.007 an_start=0.007 sa_start=0.011 an_repair=0 feasible=1 points=32.1387000020 end=4.401 work_s=3.300 det=0\n",
+      "score_meta": {
+        "cost": 877268042707,
+        "budget": 926244888040,
+        "gain": 10267.059,
+        "risk": 47.749
+      },
+      "diagnostics": {
+        "n": 120,
+        "exact": 0,
+        "first_feasible_t": 0.0022,
+        "src": "edf",
+        "fb_end_s": 0.007,
+        "an_start_s": 0.007,
+        "sa_start_s": 0.011,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 32.138700002,
+        "internal_end_s": 4.401,
+        "work_s": 3.3,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "mixed-n120-s3103",
+      "family": "mixed",
+      "n": 120,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 32.0677182136,
+      "elapsed_s": 4.4067282719988725,
+      "peak_kib": 2832,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 882216379650,
+        "budget": 926244888040,
+        "gain": 10247.578,
+        "risk": 45.605
+      },
+      "case": "mixed-n120-s3103",
+      "family": "mixed",
+      "n": 120,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 32.1181564254,
+      "elapsed_s": 4.40935927099963,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 879050414665,
+        "budget": 926244888040,
+        "gain": 10231.823,
+        "risk": 46.06
+      },
+      "case": "mixed-n120-s3103",
+      "family": "mixed",
+      "n": 120,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 31.9199671992,
+      "elapsed_s": 4.333478993999961,
+      "peak_kib": 1920,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 881789317516,
+        "budget": 926244888040,
+        "gain": 10108.161,
+        "risk": 43.986
+      },
+      "case": "mixed-n120-s3103",
+      "family": "mixed",
+      "n": 120,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 31.9147064333,
+      "elapsed_s": 4.408196661001057,
+      "peak_kib": 2432,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 872495833574,
+        "budget": 926244888040,
+        "gain": 10099.711,
+        "risk": 48.832
+      },
+      "case": "mixed-n120-s3103",
+      "family": "mixed",
+      "n": 120,
+      "solver": "exact",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 31.1409888212,
+      "elapsed_s": 4.413464605000627,
+      "peak_kib": 10300,
+      "detail": "",
+      "stderr": "MERGED n=500 exact=0 first_feasible_t=0.0242 src=edf fb_end=0.115 an_start=0.115 sa_start=0.191 an_repair=0 feasible=1 points=31.1409888212 end=4.404 work_s=3.290 det=0\n",
+      "score_meta": {
+        "cost": 15644182095640,
+        "budget": 16474823724238,
+        "gain": 42499.756,
+        "risk": 56.905
+      },
+      "diagnostics": {
+        "n": 500,
+        "exact": 0,
+        "first_feasible_t": 0.0242,
+        "src": "edf",
+        "fb_end_s": 0.115,
+        "an_start_s": 0.115,
+        "sa_start_s": 0.191,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 31.1409888212,
+        "internal_end_s": 4.404,
+        "work_s": 3.29,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "mixed-n500-s3104",
+      "family": "mixed",
+      "n": 500,
+      "solver": "merged",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 30.0881291444,
+      "elapsed_s": 4.408400930000425,
+      "peak_kib": 9040,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15528143181443,
+        "budget": 16474823724238,
+        "gain": 41765.875,
+        "risk": 72.201
+      },
+      "case": "mixed-n500-s3104",
+      "family": "mixed",
+      "n": 500,
+      "solver": "budget",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 31.4997629073,
+      "elapsed_s": 4.410164932000043,
+      "peak_kib": 8064,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15623684360327,
+        "budget": 16474823724238,
+        "gain": 42813.768,
+        "risk": 54.102
+      },
+      "case": "mixed-n500-s3104",
+      "family": "mixed",
+      "n": 500,
+      "solver": "anneal",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 30.0693618559,
+      "elapsed_s": 4.407885725000597,
+      "peak_kib": 5760,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15609455065877,
+        "budget": 16474823724238,
+        "gain": 41061.031,
+        "risk": 64.781
+      },
+      "case": "mixed-n500-s3104",
+      "family": "mixed",
+      "n": 500,
+      "solver": "path",
+      "seed": 1
+    },
+    {
+      "status": "valid-positive",
+      "points": 29.281493547,
+      "elapsed_s": 4.4084845340003085,
+      "peak_kib": 5888,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 15173076942077,
+        "budget": 16474823724238,
+        "gain": 39214.68,
+        "risk": 77.242
+      },
+      "case": "mixed-n500-s3104",
+      "family": "mixed",
+      "n": 500,
+      "solver": "exact",
+      "seed": 1
+    }
+  ]
+}

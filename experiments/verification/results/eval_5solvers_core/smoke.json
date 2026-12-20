@@ -1,0 +1,1179 @@
+{
+  "suite": "smoke",
+  "timeout_s": 5.0,
+  "reproducibility": {
+    "timestamp_utc": "2026-12-20T18:19:57.857682+00:00",
+    "git_commit": "c34e471ca863633ec0ee42c1e58a37d6cd19bb7f",
+    "git_branch": "optimization/verification-and-integration",
+    "git_dirty": true,
+    "compiler": "g++ (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+    "python": "3.12.16",
+    "platform": "Linux-6.18.65-x86_64-with-glibc2.39",
+    "cpu_count": 2,
+    "local_scorer_sha256": "b667d71cbbe894311f16f688139922a632a0dd3aace1f9dc83758a8df46cd22e",
+    "seeds_json_sha256": "f8598ae41de9ebd0300059ce1cda4545584d001dfdb94f02f0bff51b49b0b004",
+    "solvers": {
+      "merged": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_merged",
+        "binary_sha256": "18da4b89d07dfabbf92340e54948c26dc4859cba0d00d1e7183c184453c7b2b1",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-merged/main.cpp",
+        "source_sha256": "4e65f7ffae61e085b9cada6df2f01f48f63be5135af769278f5eefdcfa23816d"
+      },
+      "budget": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_budget",
+        "binary_sha256": "3d789aaaa88e49fd28223abd58957b5cbbe67929e0495f41820199c83a8be00e",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-budget/main.cpp",
+        "source_sha256": "887ddb013e2e96833d900e624a6d22939a1d5a50d08118b395a14aeda7309377"
+      },
+      "anneal": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_anneal",
+        "binary_sha256": "04640c86a11badd2e0fbd2b6a33cd474f071b30a6fdd4b7e668554eac4c7e734",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-anneal/main.cpp",
+        "source_sha256": "fbb55be35f263216fe8023329721fe33f421ac6bf8d27763a3c802aa6a14038f"
+      },
+      "path": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_path",
+        "binary_sha256": "4ca23cce2433c19eb0ad9bf602988bfe1193bf1a876673559fc50418ccc89c77",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-path/main.cpp",
+        "source_sha256": "2882a223698ae3019cda662b8cf5b82226d5df58691ffaf36396fc6a3e3ed0f0"
+      },
+      "exact": {
+        "binary": "/tmp/icpc-cand-mcahzdbb/cand_exact",
+        "binary_sha256": "b13b4c7b92147c274b38382a269146bbb27efaafb3fbf9b26f03bcd267b91368",
+        "source": "/home/antigravity/ICPC-Online-Challenge-2-2026-/solver-exact/main.cpp",
+        "source_sha256": "e653b7be9271dd969870f4f065ceaf51f5857c0d9a87272706fe3f16c64cc8cb"
+      }
+    },
+    "options": {
+      "suite": "smoke",
+      "timeout_s": 5.0,
+      "seeds": "",
+      "repeats": 1,
+      "alternate_order": true,
+      "deterministic": false,
+      "log_diagnostics": true,
+      "env": []
+    }
+  },
+  "summary": {
+    "solvers": {
+      "merged": {
+        "points": 106.24339025649999,
+        "mean_points": 17.707231709416664,
+        "valid": 6,
+        "valid_positive": 5,
+        "valid_zero": 1,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p50_s": 0.0073282710000057705,
+        "p90_s": 4.410058589999608,
+        "p95_s": 4.410058589999608,
+        "p99_s": 4.410058589999608,
+        "max_s": 4.410058589999608,
+        "peak_kib": 10160,
+        "family_points": {
+          "fixture": 106.24339025649999
+        },
+        "family_valid": {
+          "fixture": "6/6"
+        },
+        "phase_timing": {
+          "first_feasible_t": {
+            "count": 6,
+            "p50": 0.0009,
+            "p95": 0.018,
+            "max": 0.018
+          },
+          "fb_end_s": {
+            "count": 6,
+            "p50": 0.001,
+            "p95": 0.299,
+            "max": 0.299
+          },
+          "an_start_s": {
+            "count": 6,
+            "p50": 0.001,
+            "p95": 0.3,
+            "max": 0.3
+          },
+          "sa_start_s": {
+            "count": 1,
+            "p50": 0.308,
+            "p95": 0.308,
+            "max": 0.308
+          },
+          "work_s": {
+            "count": 6,
+            "p50": 0.0,
+            "p95": 5.102,
+            "max": 5.102
+          }
+        }
+      },
+      "budget": {
+        "points": 106.24339025649999,
+        "mean_points": 17.707231709416664,
+        "valid": 6,
+        "valid_positive": 5,
+        "valid_zero": 1,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p50_s": 0.00736398399931204,
+        "p90_s": 4.409178370999143,
+        "p95_s": 4.409178370999143,
+        "p99_s": 4.409178370999143,
+        "max_s": 4.409178370999143,
+        "peak_kib": 8804,
+        "family_points": {
+          "fixture": 106.24339025649999
+        },
+        "family_valid": {
+          "fixture": "6/6"
+        }
+      },
+      "anneal": {
+        "points": 106.24339025649999,
+        "mean_points": 17.707231709416664,
+        "valid": 6,
+        "valid_positive": 5,
+        "valid_zero": 1,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p50_s": 4.407271271000354,
+        "p90_s": 4.411469063999903,
+        "p95_s": 4.411469063999903,
+        "p99_s": 4.411469063999903,
+        "max_s": 4.411469063999903,
+        "peak_kib": 7808,
+        "family_points": {
+          "fixture": 106.24339025649999
+        },
+        "family_valid": {
+          "fixture": "6/6"
+        }
+      },
+      "path": {
+        "points": 106.24339025649999,
+        "mean_points": 17.707231709416664,
+        "valid": 6,
+        "valid_positive": 5,
+        "valid_zero": 1,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p50_s": 0.0074285939990659244,
+        "p90_s": 4.407198359000176,
+        "p95_s": 4.407198359000176,
+        "p99_s": 4.407198359000176,
+        "max_s": 4.407198359000176,
+        "peak_kib": 5632,
+        "family_points": {
+          "fixture": 106.24339025649999
+        },
+        "family_valid": {
+          "fixture": "6/6"
+        }
+      },
+      "exact": {
+        "points": 106.24339025649999,
+        "mean_points": 17.707231709416664,
+        "valid": 6,
+        "valid_positive": 5,
+        "valid_zero": 1,
+        "invalid": 0,
+        "timeout": 0,
+        "crash": 0,
+        "memory_limit": 0,
+        "infrastructure_error": 0,
+        "cases": 6,
+        "status": {
+          "valid-positive": 5,
+          "valid-zero": 1
+        },
+        "p50_s": 0.007301051999093033,
+        "p90_s": 4.409244345999468,
+        "p95_s": 4.409244345999468,
+        "p99_s": 4.409244345999468,
+        "max_s": 4.409244345999468,
+        "peak_kib": 6016,
+        "family_points": {
+          "fixture": 106.24339025649999
+        },
+        "family_valid": {
+          "fixture": "6/6"
+        }
+      }
+    },
+    "pairwise": {
+      "merged minus budget": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "merged minus anneal": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "merged minus path": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "merged minus exact": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "budget minus anneal": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "budget minus path": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "budget minus exact": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "anneal minus path": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "anneal minus exact": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      },
+      "path minus exact": {
+        "points": 0.0,
+        "mean_diff": 0.0,
+        "se_diff": 0.0,
+        "ci95_low": 0.0,
+        "ci95_high": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "median": 0.0,
+        "worst_regression": {
+          "diff": 0.0,
+          "case": null
+        },
+        "best_gain": {
+          "diff": 0.0,
+          "case": null
+        },
+        "validity_transitions": {
+          "both_valid": 6,
+          "both_invalid": 0,
+          "gained_validity": 0,
+          "lost_validity": 0,
+          "gained_cases": [],
+          "lost_cases": []
+        },
+        "per_family_diff": {
+          "fixture": 0.0
+        }
+      }
+    }
+  },
+  "trials": [
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 0.007325672000661143,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=4 exact=1 first_feasible_t=0.0009 src=exact fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=14.0714859355 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 113,
+        "budget": 150,
+        "gain": 35.0,
+        "risk": 0.09
+      },
+      "diagnostics": {
+        "n": 4,
+        "exact": 1,
+        "first_feasible_t": 0.0009,
+        "src": "exact",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 14.0714859355,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 0.011944526999286609,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113,
+        "budget": 150,
+        "gain": 35.0,
+        "risk": 0.09
+      },
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "budget"
+    },
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 4.411469063999903,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113,
+        "budget": 150,
+        "gain": 35.0,
+        "risk": 0.09
+      },
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "anneal"
+    },
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 0.00790937200144981,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113,
+        "budget": 150,
+        "gain": 35.0,
+        "risk": 0.09
+      },
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 14.0714859355,
+      "elapsed_s": 0.007410939000692451,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 113,
+        "budget": 150,
+        "gain": 35.0,
+        "risk": 0.09
+      },
+      "case": "sample1",
+      "family": "fixture",
+      "n": 4,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 0.007348659999479423,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=3 exact=1 first_feasible_t=0.0009 src=smith fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=0.1836316438 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 301,
+        "budget": 302,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "diagnostics": {
+        "n": 3,
+        "exact": 1,
+        "first_feasible_t": 0.0009,
+        "src": "smith",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 0.1836316438,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 0.007639385999937076,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 301,
+        "budget": 302,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "budget"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 4.406886847000351,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 301,
+        "budget": 302,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "anneal"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 0.007446942998285522,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 301,
+        "budget": 302,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 0.1836316438,
+      "elapsed_s": 0.007275532998392009,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 301,
+        "budget": 302,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "sample2",
+      "family": "fixture",
+      "n": 3,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.0073282710000057705,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=2 exact=1 first_feasible_t=0.0010 src=smith fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=0.0000000000 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 2,
+        "budget": 2,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "diagnostics": {
+        "n": 2,
+        "exact": 1,
+        "first_feasible_t": 0.001,
+        "src": "smith",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 0.0,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.007281632999365684,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 2,
+        "budget": 2,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "budget"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 4.407271271000354,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 2,
+        "budget": 2,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "anneal"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.0074285939990659244,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 2,
+        "budget": 2,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "path"
+    },
+    {
+      "status": "valid-zero",
+      "points": 0.0,
+      "elapsed_s": 0.007301051999093033,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 2,
+        "budget": 2,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "first-slot",
+      "family": "fixture",
+      "n": 2,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.0074141539989796,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=1 exact=1 first_feasible_t=0.0009 src=exact fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=36.7879441171 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 1,
+        "budget": 1,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "diagnostics": {
+        "n": 1,
+        "exact": 1,
+        "first_feasible_t": 0.0009,
+        "src": "exact",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 36.7879441171,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.00736398399931204,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1,
+        "budget": 1,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "budget"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.009466669000175898,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1,
+        "budget": 1,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "anneal"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.007366584000919829,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1,
+        "budget": 1,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.007285517000127584,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 1,
+        "budget": 1,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "zero-singleton",
+      "family": "fixture",
+      "n": 1,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.007320208000237471,
+      "peak_kib": 2600,
+      "detail": "",
+      "stderr": "MERGED n=3 exact=1 first_feasible_t=0.0009 src=smith fb_end=0.001 an_start=0.001 sa_start=-1.000 an_repair=0 feasible=1 points=36.7879441171 end=0.001 work_s=0.000 det=0\n",
+      "score_meta": {
+        "cost": 3,
+        "budget": 3,
+        "gain": 200.0,
+        "risk": 0.0
+      },
+      "diagnostics": {
+        "n": 3,
+        "exact": 1,
+        "first_feasible_t": 0.0009,
+        "src": "smith",
+        "fb_end_s": 0.001,
+        "an_start_s": 0.001,
+        "sa_start_s": -1.0,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 36.7879441171,
+        "internal_end_s": 0.001,
+        "work_s": 0.0,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.00721661299940024,
+      "peak_kib": 2576,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 3,
+        "budget": 3,
+        "gain": 200.0,
+        "risk": 0.0
+      },
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "budget"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 4.408377369998561,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 3,
+        "budget": 3,
+        "gain": 200.0,
+        "risk": 0.0
+      },
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "anneal"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.007302002000869834,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 3,
+        "budget": 3,
+        "gain": 200.0,
+        "risk": 0.0
+      },
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 36.7879441171,
+      "elapsed_s": 0.007378835000054096,
+      "peak_kib": 1792,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 3,
+        "budget": 3,
+        "gain": 200.0,
+        "risk": 0.0
+      },
+      "case": "directed-path",
+      "family": "fixture",
+      "n": 3,
+      "solver": "exact"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.410058589999608,
+      "peak_kib": 10160,
+      "detail": "",
+      "stderr": "MERGED n=500 exact=0 first_feasible_t=0.0180 src=smith fb_end=0.299 an_start=0.300 sa_start=0.308 an_repair=0 feasible=1 points=18.4123844430 end=4.400 work_s=5.102 det=0\n",
+      "score_meta": {
+        "cost": 63625000000000,
+        "budget": 63625000000000,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "diagnostics": {
+        "n": 500,
+        "exact": 0,
+        "first_feasible_t": 0.018,
+        "src": "smith",
+        "fb_end_s": 0.299,
+        "an_start_s": 0.3,
+        "sa_start_s": 0.308,
+        "an_repair_rounds": 0,
+        "feasible": 1,
+        "reported_points": 18.412384443,
+        "internal_end_s": 4.4,
+        "work_s": 5.102,
+        "det": 0,
+        "feasibility_failure_msg": false
+      },
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "merged"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.409178370999143,
+      "peak_kib": 8804,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 63625000000000,
+        "budget": 63625000000000,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "budget"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.409519626000474,
+      "peak_kib": 7808,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 63625000000000,
+        "budget": 63625000000000,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "anneal"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.407198359000176,
+      "peak_kib": 5632,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 63625000000000,
+        "budget": 63625000000000,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "path"
+    },
+    {
+      "status": "valid-positive",
+      "points": 18.412384443,
+      "elapsed_s": 4.409244345999468,
+      "peak_kib": 6016,
+      "detail": "",
+      "stderr": "",
+      "score_meta": {
+        "cost": 63625000000000,
+        "budget": 63625000000000,
+        "gain": 0.0,
+        "risk": 0.0
+      },
+      "case": "maximum-cost",
+      "family": "fixture",
+      "n": 500,
+      "solver": "exact"
+    }
+  ]
+}

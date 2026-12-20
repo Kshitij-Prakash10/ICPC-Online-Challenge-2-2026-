@@ -1,0 +1,31 @@
+{
+  "suite": "release",
+  "total_cases": 200,
+  "first_feasible_source_counts": {
+    "exact": 40,
+    "edf": 141,
+    "greedy": 10,
+    "edf-smith": 9
+  },
+  "by_family": {
+    "cost": {
+      "exact": 10,
+      "edf": 21,
+      "greedy": 10,
+      "edf-smith": 9
+    },
+    "gain": {
+      "exact": 10,
+      "edf": 40
+    },
+    "risk": {
+      "exact": 10,
+      "edf": 40
+    },
+    "mixed": {
+      "exact": 10,
+      "edf": 40
+    }
+  },
+  "max_first_feasible_t_s": 0.0387
+}
