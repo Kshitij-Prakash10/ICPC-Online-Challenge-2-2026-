@@ -1,0 +1,586 @@
+--- a/solver-merged/main.cpp
++++ b/solver-merged/main.cpp
+@@ -1182,0 +1183,35 @@
++// Lazily built after several proposals leave a state unchanged. Range masks and
++// prefix sums let long, cold-state proposals skip a scan over the middle.
++struct MoveIndex {
++    array<bitset<512>, 501> agents;
++    array<ll, 501> outputs, weights;
++    array<array<short, 501>, 4> pastRelease, pastDeadline;
++
++    void rebuild(const State& state) {
++        agents[0].reset();
++        outputs[0] = weights[0] = 0;
++        for (int shift = 0; shift < 4; ++shift) pastRelease[shift][0] = pastDeadline[shift][0] = 0;
++        WKC(WK_MOVE_SCAN, 12 * N);
++        for (int k = 0; k < N; ++k) {
++            int job = state.ord[k], pos = k + 1;
++            agents[k + 1] = agents[k];
++            agents[k + 1][job] = true;
++            outputs[k + 1] = outputs[k] + O[job];
++            weights[k + 1] = weights[k] + W[job];
++            for (int shift = 0; shift < 4; ++shift) {
++                pastRelease[shift][k + 1] = pastRelease[shift][k] + (pos - shift - 1 < lo0[job]);
++                pastDeadline[shift][k + 1] = pastDeadline[shift][k] + (pos + shift + 1 > hi0[job]);
++            }
++        }
++    }
++
++    bool crossed(int first, int last, int shift, const bitset<512>& forbidden, ll& out, ll& weight) const {
++        if (shift > 0 && pastDeadline[shift - 1][first] != pastDeadline[shift - 1][last]) return false;
++        if (shift < 0 && pastRelease[-shift - 1][first] != pastRelease[-shift - 1][last]) return false;
++        if ((forbidden & (agents[last] ^ agents[first])).any()) return false;
++        out = outputs[last] - outputs[first];
++        weight = weights[last] - weights[first];
++        return true;
++    }
++};
++
+@@ -1185 +1220 @@
+-// type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
++// Types: relocate a block, swap two agents, relocate a reversed block, exchange equal-length blocks.
+@@ -1188 +1223,13 @@
+-static bool evalBlock(const State& s, int a, int len, int t, Mv& mv) {
++static inline void blockEdgeDelta(const int* order, int a, int len, int t, Mv& move) {
++    const int before = a > 0 ? order[a - 1] : -1;
++    const int after = a + len < N ? order[a + len] : -1;
++    const int first = order[a], last = order[a + len - 1];
++    const int cutLeft = t < a ? (t > 0 ? order[t - 1] : -1) : order[t + len - 1];
++    const int cutRight = t < a ? order[t] : (t + len < N ? order[t + len] : -1);
++    move.dG = (ll)-Sv(before, first) - Sv(last, after) + Sv(before, after)
++              - Sv(cutLeft, cutRight) + Sv(cutLeft, first) + Sv(last, cutRight);
++    move.dE = (ll)-Rv(before, first) - Rv(last, after) + Rv(before, after)
++              - Rv(cutLeft, cutRight) + Rv(cutLeft, first) + Rv(last, cutRight);
++}
++
++static bool evalBlock(const State& s, int a, int len, int t, Mv& mv, const MoveIndex* index = nullptr) {
+@@ -1202 +1249,3 @@
+-        for (int p = t; p < a; p++) {
++        if (index && a - t > 8 && len <= 4) {
++            if (!index->crossed(t, a, len, u, sO, sW)) return false;
++        } else for (int p = t; p < a; p++) {
+@@ -1210 +1259,3 @@
+-        for (int p = a + len; p < t + len; p++) {
++        if (index && t - a > 8 && len <= 4) {
++            if (!index->crossed(a + len, t + len, -len, u, sO, sW)) return false;
++        } else for (int p = a + len; p < t + len; p++) {
+@@ -1217,6 +1268 @@
+-    int prv = a > 0 ? o[a - 1] : -1, nxt = a + len < N ? o[a + len] : -1;
+-    int a0 = o[a], ae = o[a + len - 1], c, d;
+-    if (t < a) { c = t > 0 ? o[t - 1] : -1; d = o[t]; }
+-    else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
+-    mv.dG = (ll)-Sv(prv, a0) - Sv(ae, nxt) + Sv(prv, nxt) - Sv(c, d) + Sv(c, a0) + Sv(ae, d);
+-    mv.dE = (ll)-Rv(prv, a0) - Rv(ae, nxt) + Rv(prv, nxt) - Rv(c, d) + Rv(c, a0) + Rv(ae, d);
++    blockEdgeDelta(o, a, len, t, mv);
+@@ -1226 +1272 @@
+-static bool evalSwap(const State& s, int i, int j, Mv& mv) {
++static bool evalSwap(const State& s, int i, int j, Mv& mv, const MoveIndex* index = nullptr) {
+@@ -1236 +1282,3 @@
+-    for (int p = i + 1; p < j; p++) {
++    if (index && j - i > 8) {
++        if (!index->crossed(i + 1, j, 0, desc_[x] | anc[y], sO, sW)) return false;
++    } else for (int p = i + 1; p < j; p++) {
+@@ -1251 +1299 @@
+-static bool evalRev(const State& s, int a, int len, int t, Mv& mv) {
++static bool evalRev(const State& s, int a, int len, int t, Mv& mv, const MoveIndex* index = nullptr) {
+@@ -1274 +1322,3 @@
+-        for (int p = t; p < a; p++) {
++        if (index && a - t > 8 && len <= 4) {
++            if (!index->crossed(t, a, len, u, sO, sW)) return false;
++        } else for (int p = t; p < a; p++) {
+@@ -1282 +1332,3 @@
+-        for (int p = a + len; p < t + len; p++) {
++        if (index && t - a > 8 && len <= 4) {
++            if (!index->crossed(a + len, t + len, -len, u, sO, sW)) return false;
++        } else for (int p = a + len; p < t + len; p++) {
+@@ -1307,0 +1360,4 @@
++    if (mv.type == 3) {
++        swap_ranges(ord.begin() + a, ord.begin() + a + len, ord.begin() + t);
++        return;
++    }
+@@ -1313 +1369 @@
+-    WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
++    WKC(15, mv.type == 1 ? 4 : (mv.type == 3 ? 4 * mv.len : 2 * (abs(mv.t - mv.a) + mv.len)));
+@@ -1317 +1373,6 @@
+-    else {
++    else if (mv.type == 3) {
++        for (int k = 0; k < mv.len; ++k) {
++            s.pos[s.ord[mv.a + k]] = mv.a + k;
++            s.pos[s.ord[mv.t + k]] = mv.t + k;
++        }
++    } else {
+@@ -1326 +1387 @@
+-static void buildNeighbours() {
++static void buildNeighbours(double quality, int listSize) {
+@@ -1329 +1389,0 @@
+-    const int K = 10;
+@@ -1336 +1396 @@
+-            double w = Sm[i * N + j] / Hest - 0.002 * Rm[i * N + j] / 1000.0;
++            double w = Sm[i * N + j] / quality - 0.002 * Rm[i * N + j] / 1000.0;
+@@ -1339 +1399 @@
+-        int k = min((int)v.size(), K);
++        int k = min((int)v.size(), listSize);
+@@ -1349 +1409 @@
+-            double w = Sm[i * N + j] / Hest - 0.002 * Rm[i * N + j] / 1000.0;
++            double w = Sm[i * N + j] / quality - 0.002 * Rm[i * N + j] / 1000.0;
+@@ -1352 +1412 @@
+-        int k = min((int)v.size(), K);
++        int k = min((int)v.size(), listSize);
+@@ -1358,0 +1419 @@
++static bool arcSwap = false;
+@@ -1369 +1430 @@
+-static bool propose(const State& s, int op, Mv& mv) {
++static bool propose(const State& s, int op, Mv& mv, const MoveIndex* index = nullptr) {
+@@ -1374 +1435 @@
+-    case OP_ADJ: { int a = irand(N - 1); return evalBlock(s, a, 1, a + 1, mv); }
++    case OP_ADJ: { int a = irand(N - 1); return evalBlock(s, a, 1, a + 1, mv, index); }
+@@ -1382 +1443 @@
+-        return evalBlock(s, a, len, t, mv);
++        return evalBlock(s, a, len, t, mv, index);
+@@ -1396,0 +1458,9 @@
++        // A swap can create the same arc without shifting every intervening job.
++        if (arcSwap && urand() < 0.4) {
++            int a = py, b = px + 1;
++            if (urand() < 0.5) { a = px; b = py - 1; }
++            if (b >= 0 && b < N) {
++                if (abs(a - b) == 1) return evalBlock(s, min(a, b), 1, max(a, b), mv, index);
++                return evalSwap(s, a, b, mv, index);
++            }
++        }
+@@ -1401 +1471 @@
+-                return evalBlock(s, py, len, px + 1, mv);
++                return evalBlock(s, py, len, px + 1, mv, index);
+@@ -1404 +1474 @@
+-                return evalBlock(s, px - len + 1, len, py - len, mv);
++                return evalBlock(s, px - len + 1, len, py - len, mv, index);
+@@ -1409 +1479 @@
+-                return evalBlock(s, py, len, px - len + 1, mv);
++                return evalBlock(s, py, len, px - len + 1, mv, index);
+@@ -1412 +1482 @@
+-                return evalBlock(s, px - len + 1, len, py, mv);
++                return evalBlock(s, px - len + 1, len, py, mv, index);
+@@ -1426 +1496 @@
+-        return evalRev(s, a, len, t, mv);
++        return evalRev(s, a, len, t, mv, index);
+@@ -1434 +1504 @@
+-        return evalSwap(s, i, j, mv);
++        return evalSwap(s, i, j, mv, index);
+@@ -1484,0 +1555,16 @@
++struct ScoreOptions {
++    double startScale = 1.0;
++    double polishShare = 0.0;
++    double polishSeconds = 0.0;
++    int polishBlock = 2;
++    int polishWindow = 0;
++    bool exchange = false;
++    int arcMode = 0;
++    int listSize = 10;
++    int cycles = 1;
++    bool adaptive = false;
++    bool index = false;
++    bool finishReplay = false;
++};
++static ScoreOptions options;
++
+@@ -1498,0 +1585,215 @@
++// Visit all legal destinations for an intact block. Its own windows bound the sweep.
++// A shifted job failing its window, or a precedence crossing, also blocks farther moves.
++template<class Visit>
++static void sweepRelocations(const State& state, int start, int len, Visit&& visit) {
++    const int* order = state.ord.data();
++    int left = 0, right = N - len;
++    ll blockOutput = 0, blockWeight = 0;
++    bitset<512> predecessors, successors;
++    WKC(WK_MOVE_SCAN, 3 * len);
++    for (int k = 0; k < len; ++k) {
++        int job = order[start + k];
++        left = max(left, lo0[job] - k - 1);
++        right = min(right, hi0[job] - k - 1);
++        blockOutput += O[job];
++        blockWeight += W[job];
++        predecessors |= anc[job];
++        successors |= desc_[job];
++    }
++    ll cost = 0;
++    for (int t = start - 1; t >= left; --t) {
++        WKC(WK_MOVE_SCAN, 2);
++        int job = order[t];
++        if (predecessors[job] || t + len + 1 > hi0[job]) break;
++        cost += blockOutput * W[job] - O[job] * blockWeight;
++        Mv move{0, start, len, t, cost, 0, 0};
++        blockEdgeDelta(order, start, len, t, move);
++        WKC(WK_LEGAL, 1);
++        visit(move);
++    }
++    cost = 0;
++    for (int t = start + 1; t <= right; ++t) {
++        WKC(WK_MOVE_SCAN, 2);
++        int job = order[t + len - 1];
++        if (successors[job] || t < lo0[job]) break;
++        cost += O[job] * blockWeight - blockOutput * W[job];
++        Mv move{0, start, len, t, cost, 0, 0};
++        blockEdgeDelta(order, start, len, t, move);
++        WKC(WK_LEGAL, 1);
++        visit(move);
++    }
++}
++
++// Exchange two separated equal-length blocks A and B without reversing either.
++// The middle stays in place. The only crossing precedence relations involve an
++// outside successor of A or an outside predecessor of B.
++template<class Visit>
++static void sweepExchanges(const State& state, int len, double deadline, Visit&& visit) {
++    const int* order = state.ord.data();
++    array<ll, 501> outPrefix{}, weightPrefix{};
++    array<int, 500> left{}, right{};
++    WKC(WK_MOVE_SCAN, 4 * N);
++    for (int i = 0; i < N; ++i) {
++        outPrefix[i + 1] = outPrefix[i] + O[order[i]];
++        weightPrefix[i + 1] = weightPrefix[i] + W[order[i]];
++    }
++    for (int start = 0; start + len <= N; ++start) {
++        if (elapsed() >= deadline) return;
++        bitset<512> predecessors, successors;
++        left[start] = 0;
++        right[start] = N - len;
++        for (int k = 0; k < len; ++k) {
++            int job = order[start + k];
++            left[start] = max(left[start], lo0[job] - k - 1);
++            right[start] = min(right[start], hi0[job] - k - 1);
++            predecessors |= anc[job];
++            successors |= desc_[job];
++        }
++        for (int p = start - 1; p >= left[start]; --p) {
++            WKC(WK_MOVE_SCAN, 1);
++            if (predecessors[order[p]]) { left[start] = p + 1; break; }
++        }
++        for (int p = start + len; p < right[start] + len; ++p) {
++            WKC(WK_MOVE_SCAN, 1);
++            if (successors[order[p]]) { right[start] = p - len; break; }
++        }
++    }
++    for (int a = 0; a + len < N; ++a) {
++        if (elapsed() >= deadline) return;
++        ll oa = outPrefix[a + len] - outPrefix[a];
++        ll wa = weightPrefix[a + len] - weightPrefix[a];
++        int prev = a > 0 ? order[a - 1] : -1, mFirst = order[a + len];
++        int aFirst = order[a], aLast = order[a + len - 1];
++        for (int b = a + len + 1; b <= right[a]; ++b) {
++            WKC(WK_MOVE_SCAN, 2);
++            if (a < left[b]) continue;
++            ll ob = outPrefix[b + len] - outPrefix[b];
++            ll wb = weightPrefix[b + len] - weightPrefix[b];
++            ll om = outPrefix[b] - outPrefix[a + len];
++            ll wm = weightPrefix[b] - weightPrefix[a + len];
++            ll cost = om * wa - oa * wm + ob * wm - om * wb + ob * wa - oa * wb;
++            int mLast = order[b - 1], next = b + len < N ? order[b + len] : -1;
++            int bFirst = order[b], bLast = order[b + len - 1];
++            ll gain = (ll)Sv(prev, bFirst) + Sv(bLast, mFirst) + Sv(mLast, aFirst) + Sv(aLast, next)
++                      - Sv(prev, aFirst) - Sv(aLast, mFirst) - Sv(mLast, bFirst) - Sv(bLast, next);
++            ll risk = (ll)Rv(prev, bFirst) + Rv(bLast, mFirst) + Rv(mLast, aFirst) + Rv(aLast, next)
++                      - Rv(prev, aFirst) - Rv(aLast, mFirst) - Rv(mLast, bFirst) - Rv(bLast, next);
++            WKC(WK_LEGAL, 1);
++            visit(Mv{3, a, len, b, cost, gain, risk});
++        }
++    }
++}
++
++static void polish(State& state, double deadline, int maxBlock, bool exchange) {
++    while (elapsed() < deadline) {
++        const ll quality = Qsum + state.G;
++        const double invQuality = quality > 0 ? 1.0 / quality : 0.0;
++        const double invBudget = 1.0 / B;
++        double bestDelta = 0.0;
++        Mv best{};
++        auto consider = [&](const Mv& move) {
++            if (!movFeasible(state, move)) return;
++            // log(1+x) <= x. Retain a margin at the boundary for float roundoff.
++            if (quality > 0 && move.dG * invQuality - move.dC * invBudget
++                    - 0.000002 * move.dE < bestDelta - 1e-12) return;
++            double delta = deltaLog(state.G, move.dG, move.dC, move.dE);
++            if (delta > bestDelta) { bestDelta = delta; best = move; }
++        };
++        for (int len = 1; len <= maxBlock; ++len) {
++            for (int a = 0; a + len <= N && elapsed() < deadline; ++a) {
++                sweepRelocations(state, a, len, consider);
++            }
++        }
++        if (exchange) sweepExchanges(state, 2, deadline, consider);
++        if (bestDelta == 0.0) break;
++        applyMove(state, best);
++        promote(state);
++    }
++}
++
++// Every outside job precedes the entire window or follows it. Only cost pairs
++// inside the window and path arcs touching the window change.
++static bool scoreWindow(State& state, int start, int width, double deadline) {
++    if (width < 2) return false;
++    array<int, 8> jobs{}, current{}, bestOrder{};
++    array<unsigned, 8> predecessors{}, slotJobs{};
++    const int before = start > 0 ? state.ord[start - 1] : -1;
++    const int after = start + width < N ? state.ord[start + width] : -1;
++    ll oldCost = 0, oldGain = 0, oldRisk = 0, oldOutput = 0;
++    int last = before;
++    for (int k = 0; k < width; ++k) {
++        int job = jobs[k] = state.ord[start + k];
++        oldCost += oldOutput * W[job];
++        oldOutput += O[job];
++        oldGain += Sv(last, job);
++        oldRisk += Rv(last, job);
++        last = job;
++    }
++    oldGain += Sv(last, after);
++    oldRisk += Rv(last, after);
++    for (int i = 0; i < width; ++i) {
++        for (int j = 0; j < width; ++j) {
++            if (anc[jobs[i]][jobs[j]]) predecessors[i] |= 1u << j;
++            int slot = start + j + 1;
++            if (lo0[jobs[i]] <= slot && slot <= hi0[jobs[i]]) slotJobs[j] |= 1u << i;
++        }
++    }
++    const ll allowance = B - state.C + oldCost;
++    const ll quality = Qsum + state.G;
++    double best = 0.0;
++    ll visits = 0;
++    bool stopped = false;
++    auto dfs = [&](auto&& self, int k, unsigned used, ll output, ll cost,
++                   ll gain, ll risk, int previous) -> void {
++        WKC(WK_DP_LIVE, 1);
++        if ((++visits & 255) == 0 && elapsed() >= deadline) stopped = true;
++        if (stopped || cost > allowance) return;
++        if (k == width) {
++            ll dc = cost - oldCost, dg = gain + Sv(previous, after) - oldGain;
++            ll dr = risk + Rv(previous, after) - oldRisk;
++            if (quality > 0 && (double)dg / quality - (double)dc / B
++                    - 0.000002 * dr < best - 1e-12) return;
++            double delta = deltaLog(state.G, dg, dc, dr);
++            if (delta > best) { best = delta; bestOrder = current; }
++            return;
++        }
++        unsigned choices = slotJobs[k] & ~used;
++        while (choices && !stopped) {
++            int j = __builtin_ctz(choices);
++            choices &= choices - 1;
++            if (predecessors[j] & ~used) continue;
++            int job = jobs[j];
++            current[k] = job;
++            self(self, k + 1, used | (1u << j), output + O[j], cost + output * W[j],
++                 gain + Sv(previous, job), risk + Rv(previous, job), job);
++        }
++    };
++    dfs(dfs, 0, 0, 0, 0, 0, 0, before);
++    if (best == 0.0) return false;
++    vector<int> order = state.ord;
++    copy_n(bestOrder.begin(), width, order.begin() + start);
++    Eval checked = evaluate(order);
++    if (!checked.structOk || checked.cost > B ||
++        !better(keyOf(checked.G, checked.cost, checked.E), keyOf(state.G, state.C, state.E))) return false;
++    state.init(order);
++    return true;
++}
++
++static void finishScore(State& state, double deadline) {
++    if (options.polishWindow == 0) {
++        polish(state, deadline, options.polishBlock, options.exchange);
++        return;
++    }
++    int width = min(N, options.polishWindow);
++    bool progressed = true;
++    while (progressed && elapsed() < deadline) {
++        progressed = false;
++        for (int k = 0; k + width <= N && elapsed() < deadline; ++k) {
++            if (scoreWindow(state, k, width, deadline)) {
++                promote(state);
++                progressed = true;
++            }
++        }
++    }
++}
++
+@@ -1531 +1832,14 @@
+-    if (w.size() < 30) { saFallback = 1; runPD(cur, tEnd); return; }
++    double t0 = elapsed();
++    const double remaining = max(0.0, tEnd - t0);
++    const double finishTime = min(remaining * 0.5, max(options.polishSeconds, remaining * options.polishShare));
++    const double annealEnd = tEnd - finishTime;
++    double rankedQuality = max(1.0, (double)(Qsum + cur.G));
++    if (w.size() < 30) {
++        saFallback = 1;
++        runPD(cur, annealEnd);
++        if (finishTime > 0) {
++            State finish; finish.init(bestOrd);
++            finishScore(finish, tEnd);
++        }
++        return;
++    }
+@@ -1534 +1847,0 @@
+-    if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
+@@ -1536 +1849,2 @@
+-    double t0 = elapsed(), T = T0g;
++    T0g *= options.startScale;
++    double T = T0g;
+@@ -1537,0 +1852,10 @@
++    int cycle = 0;
++    static MoveIndex index;
++    int unchanged = 0;
++    const int indexThreshold = max(32, N / 8);
++    const bool useIndex = options.index && N >= 50;
++    ll priorAttempts[OP_N] = {};
++    double reward[OP_N] = {};
++    double startingWeights[OP_N];
++    copy_n(opW, OP_N, startingWeights);
++    bool refreshed = false;
+@@ -1542,3 +1866,30 @@
+-            if (now > tEnd) break;
+-            double fr = (now - t0) / max(1e-9, tEnd - t0);
+-            T = T0g * pow(T1g / T0g, fr);
++            if (now > annealEnd) break;
++            double fr = (now - t0) / max(1e-9, annealEnd - t0);
++            if (options.cycles > 1) {
++                int nextCycle = min(options.cycles - 1, (int)(fr * options.cycles));
++                if (nextCycle > cycle) { cur.init(bestOrd); cycle = nextCycle; unchanged = 0; }
++                fr = fr * options.cycles - cycle;
++            }
++            double startTemperature = max(T1g, T0g * pow(0.55, cycle));
++            T = startTemperature * pow(T1g / startTemperature, fr);
++            if (options.arcMode == 2 && !refreshed && fr > 0.55) {
++                double quality = max(1.0, (double)(Qsum + cur.G));
++                if (quality > 1.12 * rankedQuality || quality < 0.88 * rankedQuality) {
++                    buildNeighbours(quality, options.listSize);
++                    refreshed = true;
++                }
++            }
++            if (options.adaptive && (ITER & 65535) == 0) {
++                double total = 0.0, rates[OP_N];
++                for (int op = 0; op < OP_N; ++op) {
++                    rates[op] = reward[op] / (1 + ST.att[op] - priorAttempts[op]);
++                    total += rates[op];
++                    priorAttempts[op] = ST.att[op];
++                    reward[op] = 0.0;
++                }
++                for (int op = 0; op < OP_N; ++op) {
++                    double goal = total > 0 ? 0.55 * startingWeights[op] + 0.45 * rates[op] / total
++                                            : startingWeights[op];
++                    opW[op] = 0.7 * opW[op] + 0.3 * goal;
++                }
++            }
+@@ -1547 +1898,6 @@
+-        if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
++        const MoveIndex* lookup = nullptr;
++        if (useIndex) {
++            if (++unchanged == indexThreshold) index.rebuild(cur);
++            if (unchanged >= indexThreshold) lookup = &index;
++        }
++        if (!propose(cur, op, mv, lookup) || !movFeasible(cur, mv)) continue;
+@@ -1553,0 +1910 @@
++        unchanged = 0;
+@@ -1557 +1914,5 @@
+-            if (better(kcur, bestKey)) promote(cur);
++            if (better(kcur, bestKey)) {
++                if (options.adaptive) reward[op] += kcur.pos == bestKey.pos
++                    ? kcur.v - bestKey.v : 0.01;
++                promote(cur);
++            }
+@@ -1562 +1923,6 @@
+-    descend(b, tEnd + 0.05, max(2000, 30 * N));
++    if (getenv("ANNEAL_PHASE_LOG")) {
++        fprintf(stderr, "ANNEAL_FINISH C=%lld G=%lld E=%lld proposals=%lld\n", b.C, b.G, b.E, ITER);
++    }
++    if (options.finishReplay) finishScore(b, tEnd + 0.05);
++    else if (finishTime > 0) finishScore(b, tEnd);
++    else descend(b, tEnd + 0.05, max(2000, 30 * N));
+@@ -1566,0 +1933,64 @@
++static void sweepSelfTest(const State& s) {
++    ll checked = 0, legal = 0, mismatches = 0;
++    for (int type : {0, 3}) {
++        for (int len = (type == 0 ? 1 : 2); len <= (type == 0 ? 4 : 3) && len <= N; ++len) {
++            vector<Mv> swept(N * N, Mv{-1, 0, 0, 0, 0, 0, 0});
++            auto save = [&](const Mv& move) { swept[move.a * N + move.t] = move; };
++            if (type == 0) {
++                for (int a = 0; a + len <= N; ++a) sweepRelocations(s, a, len, save);
++            } else sweepExchanges(s, len, 1e18, save);
++            for (int a = 0; a + len <= N; ++a) for (int t = 0; t + len <= N; ++t) {
++                if (a == t || (type == 3 && t <= a + len)) continue;
++                vector<int> rebuilt = s.ord;
++                if (type == 0) {
++                    vector<int> removed(s.ord.begin() + a, s.ord.begin() + a + len);
++                    rebuilt.erase(rebuilt.begin() + a, rebuilt.begin() + a + len);
++                    rebuilt.insert(rebuilt.begin() + t, removed.begin(), removed.end());
++                } else {
++                    for (int k = 0; k < len; ++k) {
++                        rebuilt[a + k] = s.ord[t + k];
++                        rebuilt[t + k] = s.ord[a + k];
++                    }
++                }
++                Eval eval = evaluate(rebuilt);
++                const Mv& move = swept[a * N + t];
++                ++checked;
++                legal += eval.structOk;
++                if (eval.structOk != (move.type >= 0)) { ++mismatches; continue; }
++                if (!eval.structOk) continue;
++                State updated = s;
++                applyMove(updated, move);
++                bool positionsMatch = true;
++                for (int k = 0; k < N; ++k) positionsMatch &= updated.pos[rebuilt[k]] == k;
++                if (!positionsMatch || rebuilt != updated.ord || updated.C != eval.cost ||
++                    updated.G != eval.G || updated.E != eval.E) ++mismatches;
++            }
++        }
++    }
++    fprintf(stderr, "sweep selftest N=%d checked=%lld legal=%lld mismatch=%lld\n", N, checked, legal, mismatches);
++}
++
++static void windowSelfTest(const State& source) {
++    if (source.C > B) return;
++    int width = min(N, 6);
++    int checked = 0, mismatches = 0;
++    for (int offset = 0; offset + width <= N; offset += 1 + N / 16) {
++        vector<int> order = source.ord;
++        auto left = order.begin() + offset, right = left + width;
++        sort(left, right);
++        Key expected = keyOf(source.G, source.C, source.E);
++        do {
++            Eval current = evaluate(order);
++            ++checked;
++            if (!current.structOk || current.cost > B) continue;
++            Key key = keyOf(current.G, current.cost, current.E);
++            if (better(key, expected)) expected = key;
++        } while (next_permutation(left, right));
++        State current = source;
++        scoreWindow(current, offset, width, 1e18);
++        Key got = keyOf(current.G, current.C, current.E);
++        mismatches += got.pos != expected.pos || abs(got.v - expected.v) > 1e-12;
++    }
++    fprintf(stderr, "window selftest N=%d checked=%d mismatch=%d\n", N, checked, mismatches);
++}
++
+@@ -1568,0 +1999,2 @@
++    if (N <= 80) { sweepSelfTest(s); windowSelfTest(s); }
++    MoveIndex index;
+@@ -1572 +2004,3 @@
+-        bool lg = propose(s, op, mv);
++        const MoveIndex* lookup = nullptr;
++        if (options.index && it % 5 == 0) { index.rebuild(s); lookup = &index; }
++        bool lg = propose(s, op, mv, lookup);
+@@ -1592,0 +2027 @@
++    if (N <= 80) { sweepSelfTest(s); windowSelfTest(s); }
+@@ -1608,0 +2044,13 @@
++    if ((ev = getenv("ANNEAL_T0_SCALE"))) options.startScale = clamp(atof(ev), 0.011, 4.0);
++    if ((ev = getenv("ANNEAL_POLISH"))) options.polishShare = clamp(atof(ev), 0.0, 0.5);
++    if ((ev = getenv("ANNEAL_POLISH_SECONDS"))) options.polishSeconds = clamp(atof(ev), 0.0, 0.25);
++    if ((ev = getenv("ANNEAL_POLISH_BLOCK"))) options.polishBlock = clamp(atoi(ev), 1, 4);
++    if ((ev = getenv("ANNEAL_POLISH_WINDOW"))) options.polishWindow = clamp(atoi(ev), 0, 8);
++    if ((ev = getenv("ANNEAL_EXCHANGE"))) options.exchange = atoi(ev) != 0;
++    if ((ev = getenv("ANNEAL_ARC_RANK"))) options.arcMode = clamp(atoi(ev), 0, 2);
++    if ((ev = getenv("ANNEAL_LIST_SIZE"))) options.listSize = clamp(atoi(ev), 1, 48);
++    if ((ev = getenv("ANNEAL_CYCLES"))) options.cycles = clamp(atoi(ev), 1, 3);
++    if ((ev = getenv("ANNEAL_ADAPT"))) options.adaptive = atoi(ev) != 0;
++    if ((ev = getenv("ANNEAL_MOVE_INDEX"))) options.index = atoi(ev) != 0;
++    if ((ev = getenv("ANNEAL_FINISH_REPLAY"))) options.finishReplay = atoi(ev) != 0;
++    if ((ev = getenv("ANNEAL_ARC_SWAP"))) arcSwap = atoi(ev) != 0;
+@@ -1620 +2068 @@
+-    buildNeighbours();
++    if (!options.arcMode || getenv("ANNEAL_SELFTEST")) buildNeighbours(Hest, options.listSize);
+@@ -1648,0 +2097 @@
++    if (options.arcMode) buildNeighbours(max(1.0, (double)(Qsum + startS.G)), options.listSize);
