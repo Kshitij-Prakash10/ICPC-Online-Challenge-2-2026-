@@ -40,3 +40,15 @@ All generated precedence arcs follow a planted permutation and its positions fit
 The exhaustive oracle checked both sample scores, 14.0714859355 and 0.1836316438. The self-test also checks a compulsory first slot, the zero-capability singleton, an asymmetric path, exact maximum cost of 63,625,000,000,000 at N=500, and budget rejection at one below that cost. The runner self-test covers valid output, invalid output, crashes and timeouts. The scorer expects well-formed contest inputs, so the one-below-maximum test intentionally uses a fixture with no budget-feasible solution to exercise rejection.
 
 The propagated earliest-deadline baseline produced structurally legal orders on all 18 smoke and holdout instances. Its holdout score was **371.2812489471** with **9/12 budget-feasible** outputs. All three cost-family orders exceeded budget. On smoke, it had **66.8482317062 points and 5/6 valid** outputs, with two valid zeros and the expected budget failure on sample 2. See `edf-holdout.json` and `edf-smoke.json` for per-instance results. These baselines quantify the need for separate budget search and leave candidate selection to paired runs.
+
+## Extended verification options
+
+`benchmark.py` preserves its original CLI and frozen `seeds.json` manifest while supporting additional optional flags for paired verification:
+
+- `--suite adv-small|adv-tight|adv-fresh` or `--cases-dir DIR`: evaluate the 20-family adversarial suites (`experiments/verification/gen_adversarial.py`) or any custom directory of `.in` files (such as `reviews/tests/indep_tight/`). `adv-fresh` (20 N=500 cases) is reserved as a fresh held-out validation set.
+- `--seeds 1,2,3` and `--repeats K`: run multiple solver seeds and repeated trials per case.
+- `--alternate-order`: rotate solver execution order across trials to eliminate sequential drift bias.
+- `--log-diagnostics` and `--deterministic`: pass `MERGED_LOG=1` (parsing phase timings such as `first_feasible_t`, `fb_end_s`, `sa_start_s`) and/or `MERGED_DETERMINISTIC=1`.
+- `--source NAME=PATH`: embed source-file SHA-256 alongside binary SHA-256, `local_scorer.cpp` hash, `seeds.json` hash, git revision, and compiler version in the JSON `reproducibility` manifest.
+- Pairwise summaries include 95% confidence intervals, validity transition counts (`gained_validity` / `lost_validity`), worst regressions, and per-family deltas, while separating `valid-zero`, contestant failures (`invalid`, `timeout`, `crash`, `memory-limit`), and `infrastructure-error`.
+
