@@ -1765,7 +1765,7 @@ static int pickOp() {
 // first violation; in R3 every k is marked by a difference array. Exchanges with a short segment
 // repeat ARC/BLK moves; exchanges of two long segments are proposed by no other operator.
 static int RCAP = 32, RGAP = 128, R3CAP = 64;
-static bool dynNB = false; static unsigned nbTick = 0;   // growing segment, fixed gap (R1/R2), R3 span
+static bool dynNB = false; static unsigned nbTick = 0; static double rcnX = 0; static bool rcnT = false;   // growing segment, fixed gap (R1/R2), R3 span
 struct Tri { int a, m, e; };                     // exchange [a, m) and [m, e)
 static vector<Tri> rcnBuf;
 static vector<int> rcnDiff;
@@ -1776,17 +1776,24 @@ static void reconCands(const State& s, int px, int py, vector<Tri>& out) {
     if (py > px + 1) {
         int ga = px + 1, gb = py, gl = gb - ga;
         if (gl > RGAP) return;
-        int slR = RCAP, slL = RCAP;   // largest common right / left shift of the gap, capped
-        WKC(14, gl);
-        for (int p = ga; p < gb && (slR > 0 || slL > 0); p++) { int z = o[p]; slR = min(slR, hi0[z] - 1 - p); slL = min(slL, p + 1 - lo0[z]); }
-        for (int k = py + 1; k <= N && k - py <= slR; k++) {   // R1: M = [py, k) moves left by gl
+        int sl[2] = {-1, -1};   // common right / left slack of the gap (capped), scanned when needed
+        auto gapShift = [&](int side, int d) {   // can every gap member shift by d (side 0 right, 1 left)?
+            if (d <= MAXL) return !anyBit(&(side ? s.bL : s.bR)[(d - 1) * NW], ga, gb - 1);
+            if (sl[side] < 0) {
+                int m = RCAP; WKC(14, gl);
+                for (int p = ga; p < gb && m > MAXL; p++) { int z = o[p]; m = min(m, side ? p + 1 - lo0[z] : hi0[z] - 1 - p); }
+                sl[side] = m;
+            }
+            return d <= sl[side];
+        };
+        for (int k = py + 1; k <= N && k - py <= RCAP && gapShift(0, k - py); k++) {   // R1: M = [py, k) moves left by gl
             int v = o[k - 1]; bool bad = k - gl < lo0[v];
             for (int q : rPred[v]) { int r = s.pos[q]; bad |= r >= ga && r < gb; }
             WKC(14, 2 + rPred[v].size());
             if (bad) break;
             out.push_back({ga, gb, k});
         }
-        for (int k = px; k >= 0 && px + 1 - k <= slL; k--) {   // R2: A = [k, px] moves right by gl
+        for (int k = px; k >= 0 && px + 1 - k <= RCAP && gapShift(1, px + 1 - k); k--) {   // R2: A = [k, px] moves right by gl
             int u = o[k]; bool bad = k + gl + 1 > hi0[u];
             for (int q : rSucc[u]) { int r = s.pos[q]; bad |= r >= ga && r < gb; }
             WKC(14, 2 + rSucc[u].size());
@@ -1794,8 +1801,15 @@ static void reconCands(const State& s, int px, int py, vector<Tri>& out) {
             out.push_back({k, ga, gb});
         }
     } else if (py < px && px + 1 - py <= R3CAP) {   // R3: A = [py, k), M = [k, px], k in (py, px]
+        // y stays in A and x in M for every k: their windows and direct neighbours inside the
+        // span bound k first (cheap exit when nothing is left)
+        int kl = max(py + 1, py + px + 2 - hi0[o[py]]), kh = min(px, px + py + 1 - lo0[o[px]]);
+        for (int q : rSucc[o[py]]) { int r = s.pos[q]; if (r <= px) kl = max(kl, r + 1); }
+        for (int q : rPred[o[px]]) { int r = s.pos[q]; if (r >= py) kh = min(kh, r); }
+        WKC(14, 4 + rSucc[o[py]].size() + rPred[o[px]].size());
+        if (kl > kh) return;
         rcnDiff.assign(px - py + 3, 0);
-        auto forbid = [&](int l, int r) { l = max(l, py + 1); r = min(r, px); if (l <= r) { rcnDiff[l - py]++; rcnDiff[r - py + 1]--; } };
+        auto forbid = [&](int l, int r) { l = max(l, kl); r = min(r, kh); if (l <= r) { rcnDiff[l - py]++; rcnDiff[r - py + 1]--; } };
         for (int p = py; p <= px; p++) {
             int u = o[p], lp = p;
             for (int q : rPred[u]) { int r = s.pos[q]; if (r >= py) lp = min(lp, r); }
@@ -1805,17 +1819,31 @@ static void reconCands(const State& s, int px, int py, vector<Tri>& out) {
             forbid(p + py + 2 - lo0[u], p);                     // u in M shifts left by k - py
         }
         int c = 0;
-        for (int k = py + 1; k <= px; k++) { c += rcnDiff[k - py]; if (!c) out.push_back({py, k, px + 1}); }
+        for (int k = py + 1; k <= kh; k++) { c += rcnDiff[k - py]; if (!c && k >= kl) out.push_back({py, k, px + 1}); }
     }
 }
 static bool proposeRecon(const State& s, Mv& mv) {
     int x, y;
-    if (urand() < 0.5) {
+    if (rcnX > 0 && urand() < rcnX) {   // exploration: any y within the caps of a random x
+        x = irand(N); int px = s.pos[x], d = irand(RGAP + R3CAP) - R3CAP + 1;
+        if (px + d < 0 || px + d >= N) return false;
+        y = s.ord[px + d];
+    } else if (urand() < 0.5) {
         x = irand(N);
+        if (rcnT) {   // tournament: the endpoint whose current outgoing arc is weaker
+            int x2 = irand(N); double H = max(1.0, (double)(Qsum + s.G));
+            auto w = [&](int u) { int p = s.pos[u]; return p + 1 < N ? Sm[u * N + s.ord[p + 1]] / H - 2e-6 * Rm[u * N + s.ord[p + 1]] : 0.0; };
+            if (w(x2) < w(x)) x = x2;
+        }
         if (nbSucc[x].empty()) return false;
         y = nbSucc[x][irand(nbSucc[x].size())];
     } else {
         y = irand(N);
+        if (rcnT) {   // the endpoint whose current incoming arc is weaker
+            int y2 = irand(N); double H = max(1.0, (double)(Qsum + s.G));
+            auto w = [&](int u) { int p = s.pos[u]; return p > 0 ? Sm[s.ord[p - 1] * N + u] / H - 2e-6 * Rm[s.ord[p - 1] * N + u] : 0.0; };
+            if (w(y2) < w(y)) y = y2;
+        }
         if (nbPred[y].empty()) return false;
         x = nbPred[y][irand(nbPred[y].size())];
     }
@@ -1823,7 +1851,7 @@ static bool proposeRecon(const State& s, Mv& mv) {
     if (py == px + 1) return false;
     reconCands(s, px, py, rcnBuf);
     const int* o = s.ord.data();
-    double H = (double)(Qsum + s.G), best = -INFINITY;
+    double best = -INFINITY;
     WKC(14, 6 * rcnBuf.size());
     for (const Tri& c : rcnBuf) {
         int a = c.a, m = c.m, e = c.e;
@@ -1834,10 +1862,10 @@ static bool proposeRecon(const State& s, Mv& mv) {
         ll g = 0, r = 0;
         pairAdd(pa, o[a], -1, g, r); pairAdd(o[m - 1], o[m], -1, g, r); pairAdd(o[e - 1], nx, -1, g, r);
         pairAdd(pa, o[m], 1, g, r); pairAdd(o[e - 1], o[a], 1, g, r); pairAdd(o[m - 1], nx, 1, g, r);
-        double d = H > 0 ? g / H - (double)dC / (double)B - 2e-6 * r : deltaLog(s.G, g, dC, r);
+        double d = deltaLog(s.G, g, dC, r);   // the exact objective, zero-H guard included
         if (d > best) { best = d; mv.type = 0; mv.a = m; mv.len = e - m; mv.t = a; mv.dC = dC; mv.dG = g; mv.dE = r; }
     }
-    if (best == -INFINITY) return false;
+    if (mv.type < 0) return false;   // no budget-feasible exchange with a finite or improving delta
     WKC(WK_LEGAL, 1);
     return true;
 }
@@ -1850,6 +1878,8 @@ static void reconInit() {
     if (const char* e = getenv("AN_RGAP")) RGAP = atoi(e);
     if (const char* e = getenv("AN_R3CAP")) R3CAP = atoi(e);
     dynNB = envFlag("AN_DYNNB");
+    if (const char* e = getenv("AN_RCNX")) rcnX = atof(e);
+    rcnT = envFlag("AN_RCNT");
     if (w <= 0) return;
     for (int k = 0; k < OP_N; k++) OPW0[k] = k == OP_RCN ? w : OPW0[k] * (1 - w), opW[k] = OPW0[k];
 }
