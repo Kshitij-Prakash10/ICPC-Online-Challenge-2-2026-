@@ -1,0 +1,293 @@
+{
+  "release_totals": {
+    "e54d078_tester_csv_merged": {
+      "valid": 200,
+      "points": 9242.8537717926,
+      "family": {
+        "cost": 864.539901,
+        "gain": 4163.770897,
+        "risk": 2554.394604,
+        "mixed": 1660.14837
+      }
+    },
+    "e54d078_tester_csv_path": {
+      "valid": 200,
+      "points": 9210.8492932434
+    },
+    "540dd35_release_new_json": {
+      "valid": 200,
+      "points": 9243.5621331923,
+      "max_s": 4.4155,
+      "family": {
+        "cost": 864.532497,
+        "gain": 4163.122519,
+        "risk": 2555.074098,
+        "mixed": 1660.83302
+      }
+    },
+    "c34e471_release_final_json": {
+      "valid": 200,
+      "points": 9242.5328675963,
+      "max_s": 4.4184,
+      "family": {
+        "cost": 864.530842,
+        "gain": 4163.046355,
+        "risk": 2554.813447,
+        "mixed": 1660.142223
+      }
+    },
+    "final_minus_release_new": {
+      "total": -1.029266,
+      "by_family": {
+        "cost": -0.001654,
+        "gain": -0.076164,
+        "risk": -0.260651,
+        "mixed": -0.690797
+      }
+    },
+    "discrepancy_note": "RESULTS.md lines 120 & 174 cite 9242.56 for a wall-clock build with work counters (pre-P2) and report family deltas (+0.25 risk, +0.05 gain, -0.01 cost, -0.31 mixed) against that uncommitted run. Against the last committed pre-P2 JSON (ab_review_fixes/release_new.json = 9243.5621), release_final.json (9242.5329) is -1.0293 points lower (within single-run wall-clock noise)."
+  },
+  "p2_moves_and_n30_claim": {
+    "exact_path_condition_in_code": "N <= 9 && !envFlag(\"SB_NOEXACT\")",
+    "n30_exact_path_claim_verdict": "FALSE explanation in RESULTS.md line 145: exact exhaustive search runs ONLY for N <= 9, NOT N = 30. All 60 paired N=30 runs (20 instances x 3 seeds) had 0.0000000000 difference because SA converged to the identical basin across all runs, not because exactSmall() executed.",
+    "raw_new_minus_old": {
+      "gain_n160": {
+        "n": 30,
+        "mean": -0.04025,
+        "se": 0.023,
+        "wins": 11,
+        "losses": 19,
+        "ties": 0
+      },
+      "gain_n30": {
+        "n": 30,
+        "mean": 0.0,
+        "se": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 30
+      },
+      "gain_n500": {
+        "n": 30,
+        "mean": 0.00644,
+        "se": 0.00849,
+        "wins": 16,
+        "losses": 14,
+        "ties": 0
+      },
+      "gain_n80": {
+        "n": 30,
+        "mean": -0.03583,
+        "se": 0.03237,
+        "wins": 14,
+        "losses": 16,
+        "ties": 0
+      },
+      "risk_n160": {
+        "n": 30,
+        "mean": 0.0069,
+        "se": 0.00829,
+        "wins": 19,
+        "losses": 11,
+        "ties": 0
+      },
+      "risk_n30": {
+        "n": 30,
+        "mean": 0.0,
+        "se": 0.0,
+        "wins": 0,
+        "losses": 0,
+        "ties": 30
+      },
+      "risk_n500": {
+        "n": 30,
+        "mean": 0.04221,
+        "se": 0.01468,
+        "wins": 22,
+        "losses": 8,
+        "ties": 0
+      },
+      "risk_n80": {
+        "n": 30,
+        "mean": 0.00623,
+        "se": 0.00543,
+        "wins": 17,
+        "losses": 13,
+        "ties": 0
+      }
+    },
+    "new_minus_mean_of_old_and_old2": {
+      "gain_n160": {
+        "n": 30,
+        "mean": -0.02656,
+        "se": 0.0223,
+        "wins": 10,
+        "losses": 20,
+        "ties": 0
+      },
+      "gain_n80": {
+        "n": 30,
+        "mean": -0.02614,
+        "se": 0.02641,
+        "wins": 13,
+        "losses": 17,
+        "ties": 0
+      }
+    },
+    "baseline_rerun_noise_old2_minus_old": {
+      "gain_n160": {
+        "n": 30,
+        "mean": -0.02739,
+        "se": 0.02283,
+        "wins": 11,
+        "losses": 19,
+        "ties": 0
+      },
+      "gain_n80": {
+        "n": 30,
+        "mean": -0.01938,
+        "se": 0.03118,
+        "wins": 15,
+        "losses": 15,
+        "ties": 0
+      }
+    }
+  },
+  "deterministic_det_all_txt": {
+    "instances": 24,
+    "quiet_run1_vs_run2_identical": "24/24",
+    "loaded_run3_hit_4_55s_safety_stop": 21,
+    "loaded_run3_differed_from_quiet": 8,
+    "loaded_run3_max_wall_s": 4.586,
+    "loaded_run3_validity_flips": [
+      [
+        "unlock_n200_s1_ut",
+        "yes",
+        "no",
+        14.8584993715,
+        0.0
+      ]
+    ],
+    "note_vs_results_md": "RESULTS.md line 117 reports '22 reached the safety stop and 8 of them differed; max 4.586 s'. Recalculation from det_all.txt finds 21 with wall >= 4.550s (21, plus mixed-n500 at 4.502s) and 8 hash differences, including 1 validity loss under load (unlock_n200_s1_ut: yes -> no)."
+  },
+  "indep_tight_results": {
+    "anneal": {
+      "runs": 16,
+      "valid": 15,
+      "mean_pts": 24.663,
+      "fails": [
+        "stress_deepunlock_n500_s7_it@s1"
+      ]
+    },
+    "budget": {
+      "runs": 16,
+      "valid": 15,
+      "mean_pts": 24.3215,
+      "fails": [
+        "stress_deepunlock_n500_s7_it@s1"
+      ]
+    },
+    "budget_costmin": {
+      "runs": 16,
+      "valid": 15,
+      "mean_pts": 14.9485,
+      "fails": [
+        "stress_deepunlock_n500_s7_it@s1"
+      ]
+    },
+    "final": {
+      "runs": 48,
+      "valid": 45,
+      "mean_pts": 24.7022,
+      "fails": [
+        "stress_deepunlock_n500_s7_it@s1",
+        "stress_deepunlock_n500_s7_it@s2",
+        "stress_deepunlock_n500_s7_it@s3"
+      ]
+    },
+    "local": {
+      "runs": 16,
+      "valid": 13,
+      "mean_pts": 22.8043,
+      "fails": [
+        "stress_deepunlock_n200_s7_it@s1",
+        "stress_deepunlock_n500_s7_it@s1",
+        "stress_sidney_n500_s7_it@s1"
+      ]
+    },
+    "orig": {
+      "runs": 48,
+      "valid": 45,
+      "mean_pts": 24.7354,
+      "fails": [
+        "stress_deepunlock_n500_s7_it@s1",
+        "stress_deepunlock_n500_s7_it@s2",
+        "stress_deepunlock_n500_s7_it@s3"
+      ]
+    },
+    "path": {
+      "runs": 16,
+      "valid": 13,
+      "mean_pts": 21.9131,
+      "fails": [
+        "stress_deepunlock_n200_s7_it@s1",
+        "stress_deepunlock_n500_s7_it@s1",
+        "stress_sidney_n500_s7_it@s1"
+      ]
+    },
+    "pre": {
+      "runs": 48,
+      "valid": 45,
+      "mean_pts": 24.7295,
+      "fails": [
+        "stress_deepunlock_n500_s7_it@s1",
+        "stress_deepunlock_n500_s7_it@s2",
+        "stress_deepunlock_n500_s7_it@s3"
+      ]
+    }
+  },
+  "ab_review_fixes": {
+    "res_hard.txt": {
+      "new": {
+        "runs": 27,
+        "valid": 14,
+        "points": 185.9558,
+        "max_wall": 4.411014932
+      },
+      "old": {
+        "runs": 27,
+        "valid": 5,
+        "points": 79.0557,
+        "max_wall": 4.408560901
+      }
+    },
+    "res_all.txt": {
+      "new": {
+        "runs": 48,
+        "valid": 44,
+        "points": 682.283,
+        "max_wall": 4.410400613
+      },
+      "old": {
+        "runs": 48,
+        "valid": 41,
+        "points": 630.4147,
+        "max_wall": 4.409584093
+      }
+    },
+    "res_trapstress.txt": {
+      "new": {
+        "runs": 60,
+        "valid": 60,
+        "points": 1691.7506,
+        "max_wall": 4.410424047
+      },
+      "old": {
+        "runs": 60,
+        "valid": 60,
+        "points": 1691.3315,
+        "max_wall": 4.410602428
+      }
+    }
+  }
+}

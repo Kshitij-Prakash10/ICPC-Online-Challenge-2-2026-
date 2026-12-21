@@ -1,0 +1,49 @@
+{
+  "small_oracle": {
+    "cases": 80,
+    "default_invalid": 0,
+    "default_subopt": 0,
+    "heur_invalid": 0,
+    "heur_subopt": 0,
+    "max_default_gap": 0.0,
+    "max_heur_gap": 0.0,
+    "failures": []
+  },
+  "subset_dp_tight": {
+    "cases": 60,
+    "valid": 60,
+    "invalid": 0,
+    "failures": []
+  },
+  "metamorphic": {
+    "checks": 68,
+    "failures": [],
+    "by_relation": {
+      "M1_relabel": {
+        "checks": 12,
+        "pass": 12,
+        "fail": 0
+      },
+      "M2_transitive": {
+        "checks": 12,
+        "pass": 12,
+        "fail": 0
+      },
+      "M3_whitespace": {
+        "checks": 24,
+        "pass": 24,
+        "fail": 0
+      },
+      "M4_decimals": {
+        "checks": 12,
+        "pass": 12,
+        "fail": 0
+      },
+      "M5_fixed_shift": {
+        "checks": 8,
+        "pass": 8,
+        "fail": 0
+      }
+    }
+  }
+}

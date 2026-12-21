@@ -1,0 +1,82 @@
+{
+  "suite": "adv-tight",
+  "total_cases": 40,
+  "first_feasible_source_counts": {
+    "repair": 6,
+    "closure": 2,
+    "smith": 11,
+    "greedy": 4,
+    "edf": 11,
+    "edf-smith": 4,
+    "anneal": 2
+  },
+  "by_family": {
+    "deep_unlock": {
+      "repair": 2
+    },
+    "overlap_prereq": {
+      "repair": 1,
+      "closure": 1
+    },
+    "competing_prereq": {
+      "repair": 1,
+      "closure": 1
+    },
+    "near_smith": {
+      "smith": 1,
+      "greedy": 1
+    },
+    "one_mega_out": {
+      "repair": 2
+    },
+    "zero_out_readers": {
+      "greedy": 2
+    },
+    "staircase": {
+      "edf": 2
+    },
+    "hall_saturated": {
+      "edf-smith": 1,
+      "edf": 1
+    },
+    "narrow_windows": {
+      "edf-smith": 1,
+      "edf": 1
+    },
+    "dense_closure": {
+      "edf": 1,
+      "greedy": 1
+    },
+    "sparse_high_gain": {
+      "edf": 2
+    },
+    "gain_risk_corr": {
+      "edf": 2
+    },
+    "cost_vs_collab": {
+      "smith": 2
+    },
+    "uniform_obj": {
+      "edf": 2
+    },
+    "zero_qg_init": {
+      "smith": 2
+    },
+    "max_int_params": {
+      "smith": 2
+    },
+    "cost_eq_b": {
+      "smith": 2
+    },
+    "multi_min_cost": {
+      "smith": 2
+    },
+    "weak_modules": {
+      "anneal": 2
+    },
+    "misleading_greedy": {
+      "edf-smith": 2
+    }
+  },
+  "max_first_feasible_t_s": 0.6781
+}

@@ -20,8 +20,8 @@ from instances import generate  # noqa: E402
 
 def instance_specs(suite):
     if suite in ("smoke", "development", "holdout", "release"):
-        for name, family, instance in cases(suite):
-            yield name, family, instance.n, instance.encode()
+        # benchmark.cases() yields (name, family, n, instance text).
+        yield from cases(suite)
         return
 
     families = ("gain", "risk", "mixed", "cost")

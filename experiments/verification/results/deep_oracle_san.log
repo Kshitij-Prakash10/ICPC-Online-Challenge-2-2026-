@@ -1,0 +1,4 @@
+[1] Prefix EDF & Bound: cases=114 prefixes=4638 edf_fb_err=0 edf_an_err=0 bound_viol=0 leaf_err=0 slack_false_reject=0 slack_false_accept=0
+[2] Exact DP Optimality: windowDP=480 (imp=241 err=0) slotDP=480 (imp=160 err=0) dpBad=0
+[3] Exhaustive Move Checks: an_blk=19260 an_swp=2687 an_rev=14325 fb_blk=19260 fb_swp=3486 dlog=1465 err=0
+TOTAL FAILURES: 0
