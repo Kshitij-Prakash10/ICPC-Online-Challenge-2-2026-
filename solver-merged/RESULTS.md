@@ -33,6 +33,24 @@ unmodified scorer.
 | Release suite (200) | 200/200, 9243.48 | 200/200, 9243.61 |
 | Max wall time | 4.422 s | 4.422 s |
 
+### Release suite on merged main (28bb13f)
+
+After PR #1 (forced-order shortcut) and PR #2 (verification suite) were merged, the full
+release suite was rerun alone on main at 28bb13f, with the unmodified scorer:
+
+| | Before the PR merges | 28bb13f |
+|---|---|---|
+| Valid | 200/200 | **200/200** |
+| Total points | 9243.61 | **9244.06** |
+| Max wall time | 4.422 s | 4.412 s |
+| Peak RSS | | 12.7 MB |
+
+By family: gain 4163.42, risk 2554.88, mixed 1661.23, cost 864.53. The +0.45 is run-to-run
+noise (about ±1 point between runs of the same build); on the instances compared, the merged
+build gives the same orders as e2cdddf in deterministic mode, and the forced-order shortcut never
+fires on this suite. First feasible order source: edf 141, exact 40, greedy 10, edf-smith 9; no
+instance needed the annealing rescue. Per instance: `release_main_28bb13f.csv`.
+
 ## Reproduce
 
 ```bash
