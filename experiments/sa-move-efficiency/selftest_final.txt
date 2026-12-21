@@ -1,0 +1,57 @@
+== n10_s3.in
+selftest N=10 legal=0 illegal=100000 delta_mismatch=0 false_illegal=0 [adj 0 ins 0 blk 0 arc 0 swp 0 rev 0]
+selftest-fast N=10 checked=68546 (legal 0) mismatch=0 range_mismatch=0 state_mismatch=0
+== n10_s13.in
+selftest N=10 legal=0 illegal=100000 delta_mismatch=0 false_illegal=0 [adj 0 ins 0 blk 0 arc 0 swp 0 rev 0]
+selftest-fast N=10 checked=68618 (legal 0) mismatch=0 range_mismatch=0 state_mismatch=0
+== n10_s18.in
+selftest N=10 legal=0 illegal=100000 delta_mismatch=0 false_illegal=0 [adj 0 ins 0 blk 0 arc 0 swp 0 rev 0]
+selftest-fast N=10 checked=68578 (legal 0) mismatch=0 range_mismatch=0 state_mismatch=0
+== gain-n30-s322002.in
+selftest N=30 legal=173335 illegal=73542 delta_mismatch=0 false_illegal=0 [adj 36494 ins 45036 blk 32036 arc 22261 swp 13821 rev 23687]
+selftest-fast N=30 checked=72913 (legal 5428) mismatch=0 range_mismatch=0 state_mismatch=0
+== mixed-n80-s324003.in
+selftest N=80 legal=177891 illegal=73932 delta_mismatch=0 false_illegal=0 [adj 37872 ins 47860 blk 32330 arc 21577 swp 13945 rev 24307]
+selftest-fast N=80 checked=74349 (legal 1956) mismatch=0 range_mismatch=0 state_mismatch=0
+== stmt__cost-n100-s1.in
+selftest N=100 legal=276588 illegal=17941 delta_mismatch=0 false_illegal=0 [adj 49085 ins 49970 blk 49827 arc 40738 swp 39846 rev 47122]
+selftest-fast N=100 checked=74278 (legal 33926) mismatch=0 range_mismatch=0 state_mismatch=0
+== stmt__collab-n100-s2.in
+selftest N=100 legal=250160 illegal=39769 delta_mismatch=0 false_illegal=0 [adj 47505 ins 49803 blk 49073 arc 29008 swp 32028 rev 42743]
+selftest-fast N=100 checked=74462 (legal 15821) mismatch=0 range_mismatch=0 state_mismatch=0
+== stmt__cost-n200-s2.in
+selftest N=200 legal=261305 illegal=32527 delta_mismatch=0 false_illegal=0 [adj 48632 ins 49945 blk 49697 arc 30786 swp 36520 rev 45725]
+selftest-fast N=200 checked=74590 (legal 17633) mismatch=0 range_mismatch=0 state_mismatch=0
+== stmt__risk-n200-s1.in
+selftest N=200 legal=281025 illegal=15127 delta_mismatch=0 false_illegal=0 [adj 49420 ins 49985 blk 49949 arc 41620 swp 41773 rev 48278]
+selftest-fast N=200 checked=74624 (legal 34889) mismatch=0 range_mismatch=0 state_mismatch=0
+== risk-n160-s323004.in
+selftest N=160 legal=237457 illegal=51465 delta_mismatch=0 false_illegal=0 [adj 46746 ins 49764 blk 48295 arc 20103 swp 30956 rev 41593]
+selftest-fast N=160 checked=74473 (legal 7067) mismatch=0 range_mismatch=0 state_mismatch=0
+== stmt__cost-n500-s2.in
+selftest N=500 legal=267701 illegal=28612 delta_mismatch=0 false_illegal=0 [adj 49341 ins 49987 blk 49936 arc 30738 swp 39811 rev 47888]
+selftest-fast N=500 checked=74636 (legal 18396) mismatch=0 range_mismatch=0 state_mismatch=0
+== rel__gain-n500-s322005.in
+selftest N=500 legal=253041 illegal=42544 delta_mismatch=0 false_illegal=0 [adj 48834 ins 49978 blk 49831 arc 19506 swp 38108 rev 46784]
+selftest-fast N=500 checked=74628 (legal 7786) mismatch=0 range_mismatch=0 state_mismatch=0
+== local_risk_n500_s9_it.in
+selftest N=500 legal=84515 illegal=126766 delta_mismatch=0 false_illegal=0 [adj 20838 ins 30908 blk 12097 arc 1688 swp 6852 rev 12132]
+selftest-fast N=500 checked=74912 (legal 541) mismatch=0 range_mismatch=0 state_mismatch=0
+== unlockhard_n500_s1_ut.in
+selftest N=500 legal=56837 illegal=140778 delta_mismatch=0 false_illegal=0 [adj 12207 ins 17997 blk 5812 arc 142 swp 11275 rev 9404]
+selftest-fast N=500 checked=74833 (legal 3315) mismatch=0 range_mismatch=0 state_mismatch=0
+== stress_entangled_n500_s7_it.in
+selftest N=500 legal=18074 illegal=104637 delta_mismatch=0 false_illegal=0 [adj 3992 ins 7544 blk 369 arc 4620 swp 76 rev 1473]
+selftest-fast N=500 checked=74967 (legal 6) mismatch=0 range_mismatch=0 state_mismatch=0
+== n10_s0
+selftest N=10 legal=286350 illegal=0 delta_mismatch=0 false_illegal=0 [adj 50000 ins 50000 blk 50000 arc 44948 swp 41402 rev 50000]
+selftest-fast N=10 checked=68450 (legal 68450) mismatch=0 range_mismatch=0 state_mismatch=0
+== n10_s1
+selftest N=10 legal=233254 illegal=33574 delta_mismatch=0 false_illegal=0 [adj 44317 ins 48492 blk 43401 arc 40088 swp 22880 rev 34076]
+selftest-fast N=10 checked=68606 (legal 27207) mismatch=0 range_mismatch=0 state_mismatch=0
+== n10_s6
+selftest N=10 legal=186419 illegal=62853 delta_mismatch=0 false_illegal=0 [adj 39550 ins 46953 blk 33515 arc 28718 swp 13208 rev 24475]
+selftest-fast N=10 checked=68506 (legal 14319) mismatch=0 range_mismatch=0 state_mismatch=0
+== n10_s11
+selftest N=10 legal=111826 illegal=91081 delta_mismatch=0 false_illegal=0 [adj 24751 ins 33402 blk 15735 arc 21781 swp 4622 rev 11535]
+selftest-fast N=10 checked=68641 (legal 5181) mismatch=0 range_mismatch=0 state_mismatch=0

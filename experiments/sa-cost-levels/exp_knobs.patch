@@ -1,0 +1,108 @@
+--- base.cpp	2026-12-21 08:51:43.926042082 +0000
++++ exp_main.cpp	2026-12-21 09:42:08.302554054 +0000
+@@ -1751,7 +1751,13 @@
+ 
+ // ---------------------------------------------------------------- phase 2 search
+ static ll ITER = 0;
++static ll g_cap = LLONG_MAX;   // SA-only cost cap (<= B); moves that lower the cost always pass
++static ll g_cmin = -1;         // cheapest structural order known when SA starts
+ static bool movFeasible(const State& s, const Mv& mv) { return s.C + mv.dC <= B; }
++static inline bool movFeasibleCap(const State& s, const Mv& mv) {
++    ll c2 = s.C + mv.dC; return c2 <= B && (c2 <= g_cap || mv.dC < 0);
++}
++static double envD(const char* k, double d) { const char* e = getenv(k); return e ? atof(e) : d; }
+ 
+ static int descend(State& s, double tEnd, int stallLimit) {
+     int stall = 0; int nimp = 0;
+@@ -1804,22 +1810,69 @@
+     double m = w[w.size() / 2];
+     if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
+     T0g = m / log(2.0); T1g = T0g * t1frac;
+-    double t0 = elapsed(), T = T0g;
++    int mode = (int)envD("SACL_MODE", 0);
++    double gate = envD("SACL_GATE", 0.9);
++    double cminB = g_cmin >= 0 ? (double)g_cmin / (double)B : 1.0;
++    if (cminB > gate) mode = 0;
++    // mode 1: extra Lagrangian cost weight lam = (m(t)-1)/B, m from M0 down to 1 at fraction END
++    double M0 = envD("SACL_M0", 4.0), LEND = envD("SACL_END", 0.7), LP = envD("SACL_P", 1.0);
++    // mode 2: uncapped for F1, then capped at Cmin + A (Cbest - Cmin), restarted from best
++    double F1 = envD("SACL_F1", 0.4), A = envD("SACL_A", 0.5), TRS = envD("SACL_TR", 1.0);
++    double t0 = elapsed(), T = T0g, lam = 0, segT0 = t0, segEnd = tEnd;
++    int seg = 0;
++    if (mode == 2) segEnd = t0 + F1 * (tEnd - t0);
++    if (mode == 1) lam = (M0 - 1) / (double)B;
++    double FP = envD("SACL_FP", 0.1), DTH = envD("SACL_DTH", 0.06), dSum = 0; ll dN = 0, c0 = cur.C;
++    g_cap = LLONG_MAX;
++    bool slog = getenv("SACL_LOG"); int nextLog = 0;
++    auto bestCost = [&]() { State b; b.init(bestOrd); return b.C; };
++    if (slog) fprintf(stderr, "SACL start mode=%d Cmin/B=%.4f C0/B=%.4f T0=%.3g\n", mode, cminB, (double)cur.C / B, T0g);
+     Key kcur = keyOf(cur.G, cur.C, cur.E);
+     promote(cur);
+     while (true) {
+         if ((++ITER & 255) == 0) {
+             double now = elapsed();
+             if (now > tEnd) break;
+-            double fr = (now - t0) / max(1e-9, tEnd - t0);
+-            T = T0g * pow(T1g / T0g, fr);
++            if (slog) {
++                double gf = (now - t0) / max(1e-9, tEnd - t0);
++                while (nextLog < 10 && gf >= 0.1 * (nextLog + 1)) {
++                    fprintf(stderr, "SACL f=%.1f best=%.5f Cb/B=%.4f Ccur/B=%.4f\n", 0.1 * (nextLog + 1), bestKey.v, (double)bestCost() / B, (double)cur.C / B);
++                    nextLog++;
++                }
++            }
++            if (mode == 2 && seg == 0 && now > segEnd) {
++                seg = 1; segT0 = now; segEnd = tEnd;
++                State b; b.init(bestOrd);
++                ll cm = min(g_cmin, b.C);
++                g_cap = cm + (ll)(A * (double)(b.C - cm));
++                cur = b;
++                if (getenv("SACL_LOG")) fprintf(stderr, "SACL seg1 t=%.3f Cbest/B=%.4f Cmin/B=%.4f cap/B=%.4f\n", now, (double)b.C / B, (double)cm / B, (double)g_cap / B);
++            }
++            double fr = (now - segT0) / max(1e-9, segEnd - segT0);
++            double Ts = seg ? T0g * TRS : T0g;
++            T = Ts * pow(T1g / Ts, fr);
++            if (mode == 3) {   // drift probe: unpenalised walk, mean (C - C0)/B over [FP/2, FP]
++                double gfr = (now - t0) / max(1e-9, tEnd - t0);
++                if (gfr >= 0.5 * FP && gfr < FP) { dSum += (double)(cur.C - c0) / (double)B; dN++; }
++                else if (gfr >= FP) {
++                    double D = dN ? dSum / dN : 0.0;
++                    mode = D >= DTH ? 1 : 0;
++                    if (slog) fprintf(stderr, "SACL probe D=%.4f -> mode %d\n", D, mode);
++                }
++            }
++            if (mode == 1) {
++                double gfr = (now - t0) / max(1e-9, tEnd - t0);
++                double x = gfr >= LEND ? 0.0 : pow(1.0 - gfr / LEND, LP);
++                lam = (M0 - 1) * x / (double)B;
++            }
+         }
+         int op = pickOp(); Mv mv; ST.att[op]++;
+-        if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
++        if (!propose(cur, op, mv) || !movFeasibleCap(cur, mv)) continue;
+         ST.leg[op]++;
+         double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE);
+-        if (d < 0) WKC(WK_EXP, 1);
+-        bool acc = d >= 0 || (d > -INFINITY && urand() < exp(d / T));
++        double da = d - lam * (double)mv.dC;
++        if (da < 0) WKC(WK_EXP, 1);
++        bool acc = da >= 0 || (da > -INFINITY && urand() < exp(da / T));
+         if (!acc) continue;
+         applyMove(cur, mv); ST.acc[op]++;
+         if (d > 0) ST.imp[op]++;
+@@ -1828,6 +1881,7 @@
+             if (better(kcur, bestKey)) promote(cur);
+         }
+     }
++    g_cap = LLONG_MAX;
+     // short final descent from the incumbent (same for both modes would be redundant for PD)
+     State b; b.init(bestOrd);
+     descend(b, tEnd + 0.05, max(2000, 30 * N));
+@@ -1926,6 +1980,7 @@
+     }
+     if (!haveStart) { res.ord = cheapest.ord; return res; }
+     promote(startS);
++    g_cmin = cheapest.C;
+     res.tStart2 = elapsed();
+     if (mode == "pd") runPD(startS, TL);
+     else runSA(startS, TL, DEFAULT_T1);

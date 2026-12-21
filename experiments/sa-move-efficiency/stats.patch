@@ -1,0 +1,31 @@
+--- a/main.cpp	2026-12-21 10:17:10.949437812 +0000
++++ b/main.cpp	2026-12-21 10:17:10.951131022 +0000
+@@ -1768,7 +1768,10 @@
+ // Propose a move; returns true if structurally legal (deltas filled). Block moves draw their
+ // target from the block's legal range, so they are legal by construction unless the block
+ // cannot move at all.
+-static bool propose(const State& s, int op, Mv& mv) {
++static bool proposeRaw(const State& s, int op, Mv& mv);
++static ll nStructLegal[OP_N];
++static bool propose(const State& s, int op, Mv& mv) { bool ok = proposeRaw(s, op, mv); nStructLegal[op] += ok; return ok; }
++static bool proposeRaw(const State& s, int op, Mv& mv) {
+     WKC(16, 6); WKC(WK_MOVE_SCAN, 8 * NW);   // second charge: work-clock share of the range scans
+     mv.type = -1;
+     if (N < 2) return false;
+@@ -2089,6 +2092,16 @@
+     res.tStart2 = elapsed();
+     if (mode == "pd") runPD(startS, TL);
+     else runSA(startS, TL, DEFAULT_T1);
++    if (envFlag("ANNEAL_STATS")) {   // per operator: attempts/structurally legal/budget-feasible/accepted/improving
++        ll at = 0, sl = 0, lg = 0, ac = 0;
++        fprintf(stderr, "ANSTATS sa_start=%.3f tBest=%.3f iter=%lld", res.tStart2, tBest, ITER);
++        for (int k = 0; k < OP_N; k++) {
++            at += ST.att[k]; sl += nStructLegal[k]; lg += ST.leg[k]; ac += ST.acc[k];
++            fprintf(stderr, " %s:%lld/%lld/%lld/%lld/%lld", OPNAME[k], ST.att[k], nStructLegal[k], ST.leg[k], ST.acc[k], ST.imp[k]);
++        }
++        fprintf(stderr, " w=%.3f,%.3f,%.3f,%.3f,%.3f,%.3f", opW[0], opW[1], opW[2], opW[3], opW[4], opW[5]);
++        fprintf(stderr, " att=%lld struct=%.3f legal=%.3f acc=%.3f\n", at, at ? (double)sl / at : 0.0, at ? (double)lg / at : 0.0, at ? (double)ac / at : 0.0);
++    }
+     res.feasible = haveBest; res.ord = bestOrd;
+     return res;
+ }
