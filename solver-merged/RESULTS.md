@@ -51,6 +51,28 @@ build gives the same orders as e2cdddf in deterministic mode, and the forced-ord
 fires on this suite. First feasible order source: edf 141, exact 40, greedy 10, edf-smith 9; no
 instance needed the annealing rescue. Per instance: `release_main_28bb13f.csv`.
 
+## SA improvements (merged 1b74f91)
+
+After the Codeforces preliminary run (882 points, 25/25 tests OK, 25-47.5 each), testers found no
+correctness, platform or timing problems; the gap is search quality. Two fixes were merged:
+legal-by-construction SA moves with constant-time checks and adaptive operator weights
+(), and a drift-gated cost weight that only switches on for loose
+budgets ().
+
+Paired check of the combined build against the previous main, same seeds 1 and 2, default time,
+2 runs at a time, unmodified scorer ():
+
+| Set | Pairs | Mean delta (95% CI) | Wins/losses | Worst |
+|---|---|---|---|---|
+| Release N >= 160 | 160 | +0.069 +/- 0.018 | 124/36 | -0.336 |
+| Headroom (statement-like families and corpora) | 216 | +0.124 +/- 0.036 | 146/45 | -0.210 |
+| Independent tight set (it) | 32 | +0.280 +/- 0.203 | 14/8 | -0.108 |
+| Ultratight (every third) | 32 | +0.024 +/- 0.029 | 8/2 | -0.020 |
+| **All** | **440** | **+0.108 +/- 0.024** | **292/91** | **-0.336** |
+
+Validity 440/440 for both builds, no flips; max wall 4.418 s before, 4.417 s after.
+The compact judge file is built with  (51,567 characters).
+
 ## Reproduce
 
 ```bash
