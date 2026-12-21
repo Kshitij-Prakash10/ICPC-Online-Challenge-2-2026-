@@ -1,0 +1,19 @@
+--- a/solver-merged/main.cpp
++++ b/solver-merged/main.cpp
+@@ -1743 +1743,2 @@
+-    double best = 0.0;
++    const Key initialKey = keyOf(state.G, state.C, state.E);
++    Key bestKey = initialKey;
+@@ -1755,3 +1756,3 @@
+-                    - 0.000002 * dr < best - 1e-12) return;
+-            double delta = deltaLog(state.G, dg, dc, dr);
+-            if (delta > best) { best = delta; bestOrder = current; }
++                    - 0.000002 * dr < bestKey.v - initialKey.v - 1e-12) return;
++            Key key = keyOf(state.G + dg, state.C + dc, state.E + dr);
++            if (better(key, bestKey)) { bestKey = key; bestOrder = current; }
+@@ -1767 +1768 @@
+-            self(self, k + 1, used | (1u << j), output + O[j], cost + output * W[j],
++            self(self, k + 1, used | (1u << j), output + O[job], cost + output * W[job],
+@@ -1772 +1773 @@
+-    if (best == 0.0) return false;
++    if (!better(bestKey, initialKey)) return false;

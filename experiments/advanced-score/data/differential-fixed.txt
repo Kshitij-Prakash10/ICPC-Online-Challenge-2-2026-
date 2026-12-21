@@ -1,0 +1,77 @@
+collab n=30 seed=884
+sweep selftest N=30 checked=3791 legal=112 mismatch=0
+window selftest N=30 checked=9360 mismatch=0
+selftest N=30 legal=50950 illegal=219818 delta_mismatch=0 false_illegal=0 [adj 27159 ins 4907 blk 1201 arc 9776 swp 2499 rev 5408]
+sweep selftest N=30 checked=3791 legal=92 mismatch=0
+window selftest N=30 checked=9360 mismatch=0
+valid: yes
+cost: 2255568526 / 5087284178
+gain: 2263.921000
+risk: 1.698000
+points: 54.2842221032
+risk n=60 seed=886
+sweep selftest N=60 checked=16541 legal=1000 mismatch=0
+window selftest N=60 checked=10080 mismatch=0
+selftest N=60 legal=84139 illegal=193292 delta_mismatch=0 false_illegal=0 [adj 34306 ins 12490 blk 4674 arc 10230 swp 11403 rev 11036]
+sweep selftest N=60 checked=16541 legal=1005 mismatch=0
+window selftest N=60 checked=10080 mismatch=0
+valid: yes
+cost: 6087413261 / 11963638517
+gain: 66.308000
+risk: 10.399000
+points: 20.9712480646
+mixed n=80 seed=888
+sweep selftest N=80 checked=30041 legal=113 mismatch=0
+window selftest N=80 checked=9360 mismatch=0
+selftest N=80 legal=25971 illegal=239518 delta_mismatch=0 false_illegal=0 [adj 14698 ins 1546 blk 254 arc 7046 swp 346 rev 2081]
+sweep selftest N=80 checked=30041 legal=112 mismatch=0
+window selftest N=80 checked=9360 mismatch=0
+valid: yes
+cost: 328594769 / 378399698
+gain: 2715.430000
+risk: 14.330000
+points: 23.0622776184
+cost n=12 seed=890
+sweep selftest N=12 checked=461 legal=2 mismatch=0
+window selftest N=12 checked=5040 mismatch=0
+selftest N=12 legal=8352 illegal=188832 delta_mismatch=0 false_illegal=0 [adj 4590 ins 410 blk 0 arc 2911 swp 0 rev 441]
+sweep selftest N=12 checked=461 legal=2 mismatch=0
+window selftest N=12 checked=5040 mismatch=0
+valid: yes
+cost: 17664605 / 17750645
+gain: 13.675000
+risk: 1.305000
+points: 14.0829978484
+sparsegain n=24 seed=892
+sweep selftest N=24 checked=2321 legal=115 mismatch=0
+window selftest N=24 checked=7200 mismatch=0
+selftest N=24 legal=52199 illegal=220210 delta_mismatch=0 false_illegal=0 [adj 27448 ins 4937 blk 1259 arc 8641 swp 3585 rev 6329]
+sweep selftest N=24 checked=2321 legal=114 mismatch=0
+window selftest N=24 checked=7200 mismatch=0
+valid: yes
+cost: 1713607278 / 16422028820
+gain: 657.723000
+risk: 7.562000
+points: 25.3763482250
+ties n=36 seed=894
+sweep selftest N=36 checked=5621 legal=2433 mismatch=0
+window selftest N=36 checked=7920 mismatch=0
+selftest N=36 legal=170216 illegal=106447 delta_mismatch=0 false_illegal=0 [adj 45360 ins 28674 blk 15362 arc 28642 swp 28970 rev 23208]
+sweep selftest N=36 checked=5621 legal=1923 mismatch=0
+window selftest N=36 checked=7920 mismatch=0
+valid: yes
+cost: 4081680 / 40816800
+gain: 1750.000000
+risk: 1.500000
+points: 60.4254859596
+zero-quality EDF start
+sweep selftest N=6 checked=71 legal=71 mismatch=0
+window selftest N=6 checked=720 mismatch=0
+selftest N=6 legal=199548 illegal=0 delta_mismatch=0 false_illegal=0 [adj 50000 ins 33397 blk 20294 arc 41609 swp 24943 rev 29305]
+sweep selftest N=6 checked=71 legal=71 mismatch=0
+window selftest N=6 checked=720 mismatch=0
+valid: yes
+cost: 6 / 100
+gain: 500.000000
+risk: 0.000000
+points: 94.1764533584

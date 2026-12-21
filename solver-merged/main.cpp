@@ -1874,6 +1874,14 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
     vector<int> edf;
     if (structOK) { vector<char> pl(N, 0); structOK = edfComplete(pl, 0, &edf); }
     if (!structOK) return res;
+    // Singleton windows after propagation force a unique order.
+    if (lo == hi && !getenv("ANNEAL_SELFTEST")) {
+        Eval forced = evaluate(edf);
+        res.feasible = forced.structOk && forced.cost <= B;
+        if (res.feasible) tFirstFeasible = elapsed();
+        res.ord = move(edf);
+        return res;
+    }
     {
         double sAvg = 0; for (size_t i = 0; i < (size_t)N * N; i++) sAvg += Sm[i];
         sAvg /= max(1, N * (N - 1));
