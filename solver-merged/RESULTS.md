@@ -56,11 +56,11 @@ instance needed the annealing rescue. Per instance: `release_main_28bb13f.csv`.
 After the Codeforces preliminary run (882 points, 25/25 tests OK, 25-47.5 each), testers found no
 correctness, platform or timing problems; the gap is search quality. Two fixes were merged:
 legal-by-construction SA moves with constant-time checks and adaptive operator weights
-(), and a drift-gated cost weight that only switches on for loose
-budgets ().
+(`experiments/sa-move-efficiency/`), and a drift-gated cost weight that only switches on for loose
+budgets (`experiments/sa-cost-levels/`).
 
 Paired check of the combined build against the previous main, same seeds 1 and 2, default time,
-2 runs at a time, unmodified scorer ():
+2 runs at a time, unmodified scorer (`sa_fixes_paired.csv`):
 
 | Set | Pairs | Mean delta (95% CI) | Wins/losses | Worst |
 |---|---|---|---|---|
@@ -71,7 +71,7 @@ Paired check of the combined build against the previous main, same seeds 1 and 2
 | **All** | **440** | **+0.108 +/- 0.024** | **292/91** | **-0.336** |
 
 Validity 440/440 for both builds, no flips; max wall 4.418 s before, 4.417 s after.
-The compact judge file is built with  (51,567 characters).
+The compact judge file is built with `tools/make_submission.py` (51,567 characters).
 
 ## Reproduce
 
