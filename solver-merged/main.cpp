@@ -1789,6 +1789,15 @@ static void runPD(State cur, double tEnd) {
 }
 
 static double T0g = 0, T1g = 0; static int saFallback = 0; static ll nWorseSamples = 0;
+// Cost-drift control for loose budgets. With B well above the cheapest order, the walk at high
+// temperature drifts to expensive orders (far more legal moves raise C than lower it) and does not
+// come back as it cools; the cheaper basin with similar gain is then never visited. Probe: plain SA
+// for the first DRIFT_FP of the time; if the mean rise (C - C0)/B over [FP/2, FP] (objective lost to
+// cost, in log units) reaches DRIFT_TH, acceptance gets an extra cost weight (DRIFT_M0 - 1)/B that
+// decays linearly to 0 at fraction DRIFT_END. Tight budgets cannot drift that far (C <= B), so they
+// are unaffected. Promotion and the final result always use the true objective.
+static const double DRIFT_FP = 0.1, DRIFT_TH = 0.06, DRIFT_M0 = 10, DRIFT_END = 0.85;
+static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe, 0 off, 1 on
 static void runSA(State cur, double tEnd, double t1frac) {
     // calibration: sample strictly worsening, legal, budget-feasible, finite moves
     vector<double> w;
@@ -1804,7 +1813,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
     double m = w[w.size() / 2];
     if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
     T0g = m / log(2.0); T1g = T0g * t1frac;
-    double t0 = elapsed(), T = T0g;
+    double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
+    bool probe = !envFlag("ANNEAL_NODRIFT");
     Key kcur = keyOf(cur.G, cur.C, cur.E);
     promote(cur);
     while (true) {
@@ -1813,13 +1823,19 @@ static void runSA(State cur, double tEnd, double t1frac) {
             if (now > tEnd) break;
             double fr = (now - t0) / max(1e-9, tEnd - t0);
             T = T0g * pow(T1g / T0g, fr);
+            if (probe) {
+                if (fr >= DRIFT_FP) {
+                    probe = false; driftD = dN ? dSum / dN : 0.0; driftOn = driftD >= DRIFT_TH;
+                } else if (fr >= 0.5 * DRIFT_FP) { dSum += (double)(cur.C - c0) / (double)B; dN++; }
+            }
+            lam = driftOn == 1 && fr < DRIFT_END ? (DRIFT_M0 - 1) * (1 - fr / DRIFT_END) / (double)B : 0.0;
         }
         int op = pickOp(); Mv mv; ST.att[op]++;
         if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
         ST.leg[op]++;
-        double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE);
-        if (d < 0) WKC(WK_EXP, 1);
-        bool acc = d >= 0 || (d > -INFINITY && urand() < exp(d / T));
+        double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE), da = d - lam * (double)mv.dC;
+        if (da < 0) WKC(WK_EXP, 1);
+        bool acc = da >= 0 || (da > -INFINITY && urand() < exp(da / T));
         if (!acc) continue;
         applyMove(cur, mv); ST.acc[op]++;
         if (d > 0) ST.imp[op]++;
@@ -1828,6 +1844,7 @@ static void runSA(State cur, double tEnd, double t1frac) {
             if (better(kcur, bestKey)) promote(cur);
         }
     }
+    if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d\n", driftD, driftOn);
     // short final descent from the incumbent (same for both modes would be redundant for PD)
     State b; b.init(bestOrd);
     descend(b, tEnd + 0.05, max(2000, 30 * N));
