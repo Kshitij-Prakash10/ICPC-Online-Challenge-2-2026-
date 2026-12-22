@@ -1656,8 +1656,9 @@ struct State {
 };
 enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_REV, OP_RCN, OP_N };
 static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev", "rcn"};
-// type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
-struct Mv { int type; int a, len, t; ll dC, dG, dE; };
+// type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed;
+// type 3: exchange [t, t + front) and the later block (a,len), the agents in between keep their order
+struct Mv { int type; int a, len, t; ll dC, dG, dE; int front = 0; };
 // Early rejection: the annealer draws its acceptance threshold before the proposal. Since
 // log(1 + x) <= x, a move with dG iH - cC dC - 2e-6 dE <= thr or dC > slack is rejected whether it is
 // legal or not, so proposals may drop it before the more expensive legality tests. The default passes
@@ -1744,9 +1745,15 @@ static void applyRaw(vector<int>& ord, const Mv& mv) {
     int a = mv.a, len = mv.len, t = mv.t;
     if (t < a) rotate(ord.begin() + t, ord.begin() + a, ord.begin() + a + len);
     else if (t > a) rotate(ord.begin() + a, ord.begin() + a + len, ord.begin() + t + len);
+    if (mv.type == 3) rotate(ord.begin() + t + len, ord.begin() + t + len + mv.front, ord.begin() + a + len);
     if (mv.type == 2) reverse(ord.begin() + t, ord.begin() + t + len);
 }
 static void applyMove(State& s, const Mv& mv) {
+    if (mv.type == 3) {   // two block moves; the deltas belong to the pair
+        applyMove(s, Mv{0, mv.a, mv.len, mv.t, mv.dC, mv.dG, mv.dE});
+        applyMove(s, Mv{0, mv.t + mv.len, mv.front, mv.a + mv.len - mv.front, 0, 0, 0});
+        return;
+    }
     WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
     short *o = s.ob + PAD, *wl = s.w[1] + PAD, *wr = s.w[0] + PAD; int *PO = s.po + PAD + 1, *PW = s.pw + PAD + 1; unsigned* A = s.ab + PAD;
     int a = mv.a, t = mv.t, len = mv.len;
@@ -2003,11 +2010,77 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
         for (; ok; ok &= ok - 1) out(py, py + __builtin_ctzll(ok), px + 1);
     }
 }
-INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
+// Cross exchange: [i, k) and [j, e), both up to XCAP long, change places around the fixed middle
+// [k, j), so that px and py become adjacent; out(k, e) for every legal pair of cuts.
+static const int XCAP = 8;
+static double crossShare = 0.25;    // of the rcn proposals (AN_CROSS)
+template <class F> static inline void crossCands(const State& s, int i, int j, F out) {
+    const short *o = s.ob + PAD, *wl = s.w[1] + PAD, *wr = s.w[0] + PAD;
+    if (i + 1 >= j || j >= N) return;
+    int end = j, slack = N;
+    for (; end < min(N, j + XCAP); end++) {      // the later block moves left by j - i
+        bool bad = end - (j - i) < wl[end]; Adj l = rPred(o[end]);
+        for (int q : l) bad |= (unsigned)(s.pos[q] - i) < (unsigned)(j - i);
+        if (bad) break;
+    }
+    WKC(14, 4 * (end - j) + 4);
+    if (end == j) return;
+    for (int k = i + 1; k < j && k <= i + XCAP; k++) {   // the earlier block moves right by e - k
+        slack = min(slack, wr[k - 1] - k + 1);
+        Adj l = rSucc(o[k - 1]);
+        for (int q : l) { int p = s.pos[q]; if (p >= k) end = min(end, p); }
+        int lim = min(end, k + slack);
+        for (int e = max(j + 1, j + (k - i) - MAXL); e <= min(lim, j + (k - i) + MAXL); e++) {
+            int d = (e - j) - (k - i);           // shift of the middle
+            if (d > 0 ? s.below(d - 1, j) > k : d < 0 && s.below(MAXL - d - 1, 512 - k) > 512 - j) continue;
+            out(k, e);
+        }
+    }
+    WKC(14, 60);
+}
+// Best exchange that makes the agents at px and py adjacent, better than the filter's threshold.
+INL bool bestExchange(const State& s, int px, int py, Mv& mv, const Filt& f, bool cross) {
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
+    mv.type = -1;
+    if (py == px + 1) return false;
+    // The best candidate so far lies in [lo, up] (x - x^2 <= log(1 + x) <= x for x > -0.5), so the exact
+    // objective is only needed when a new one falls between the bounds.
+    ll H0 = Qsum + s.G;
+    double lo = f.pure ? f.thr : -INFINITY, up = lo, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B; ll slack = B - s.C; int nc = 0;
+    auto consider = [&](const Mv& c) __attribute__((always_inline)) {
+        double x = (double)c.dG * iH, u = x - (double)c.dC * iB - 2e-6 * (double)c.dE, l = x > -0.5 ? u - x * x : -INFINITY;
+        if ((c.dC > slack) | (u <= lo)) return;
+        if (l <= up) {
+            l = u = deltaLog(s.G, c.dG, c.dC, c.dE);
+            if (mv.type >= 0) up = deltaLog(s.G, mv.dG, mv.dC, mv.dE);
+            if (l <= up) return;
+        }
+        lo = l; up = u; mv = c;
+    };
+    if (cross) {
+        int i = min(px + 1, py), j = max(px + 1, py);
+        crossCands(s, i, j, [&](int k, int e) __attribute__((always_inline)) {
+            nc++;
+            ll OX = PO[k] - PO[i], WX = PW[k] - PW[i], OM = PO[j] - PO[k], WM = PW[j] - PW[k], OY = PO[e] - PO[j], WY = PW[e] - PW[j];
+            Mv c{3, j, e - j, i, OY * (WX + WM) - (OX + OM) * WY + OM * WX - OX * WM, 0, 0, k - i};
+            setGE(c, srq(o[i - 1], o[j]) + srq(o[e - 1], o[k]) + srq(o[j - 1], o[i]) + srq(o[k - 1], o[e]),
+                  (ull)(A[i] & SRB) + (A[k] & SRB) + (A[j] & SRB) + (A[e] & SRB));
+            consider(c);
+        });
+    } else reconCands(s, px, py, [&](int a, int m, int e) __attribute__((always_inline)) {
+        nc++;
+        Mv c{0, m, e - m, a, (ll)(PO[e] - PO[m]) * (PW[m] - PW[a]) - (ll)(PO[m] - PO[a]) * (PW[e] - PW[m]), 0, 0};
+        setGE(c, srq(o[a - 1], o[m]) + srq(o[e - 1], o[a]) + srq(o[m - 1], o[e]), (ull)(A[a] & SRB) + (A[m] & SRB) + (A[e] & SRB));
+        consider(c);
+    });
+    WKC(14, 8 * nc);
+    return mv.type >= 0;   // else no budget-feasible exchange with a finite or improving delta
+}
+INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
+    const unsigned* A = s.ab + PAD;
     // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
     // better of two random agents in a tournament on their current arc (the weaker one is cut).
-    ll H0 = Qsum + s.G; double H = max(1.0, (double)H0), rw = 2e-6 * H;
+    double rw = 2e-6 * max(1.0, (double)(Qsum + s.G));
     int out = side1(r), x = pick22(r, N), y = irand(N);
     auto w = [&](int u) { unsigned v = A[s.pos[u] + out] & SRB; return (int)(v >> 13) - rw * (int)(v & 8191); };
     if (w(y) < w(x)) x = y;
@@ -2015,30 +2088,12 @@ INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
     if (!nb.n) return false;
     y = nb.v[pickNb(r, nb.n)];
     if (!out) swap(x, y);
-    int px = s.pos[x], py = s.pos[y];
-    if (py == px + 1) return false;
-    // The best candidate so far lies in [lo, up] (x - x^2 <= log(1 + x) <= x for x > -0.5), so the exact
-    // objective is only needed when a new one falls between the bounds.
-    double lo = f.pure ? f.thr : -INFINITY, up = lo, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B; ll slack = B - s.C; int nc = 0;
-    reconCands(s, px, py, [&](int a, int m, int e) __attribute__((always_inline)) {
-        nc++;
-        Mv c{0, m, e - m, a, (ll)(PO[e] - PO[m]) * (PW[m] - PW[a]) - (ll)(PO[m] - PO[a]) * (PW[e] - PW[m]), 0, 0};
-        setGE(c, srq(o[a - 1], o[m]) + srq(o[e - 1], o[a]) + srq(o[m - 1], o[e]), (ull)(A[a] & SRB) + (A[m] & SRB) + (A[e] & SRB));
-        double x = (double)c.dG * iH, u = x - (double)c.dC * iB - 2e-6 * (double)c.dE, l = x > -0.5 ? u - x * x : -INFINITY;
-        if ((c.dC > slack) | (u <= lo)) return;
-        if (l <= up) {
-            l = u = deltaLog(s.G, c.dG, c.dC, c.dE);
-            if (mv.type == 0) up = deltaLog(s.G, mv.dG, mv.dC, mv.dE);
-            if (l <= up) return;
-        }
-        lo = l; up = u; mv = c;
-    });
-    WKC(14, 8 * nc);
-    return mv.type == 0;   // else no budget-feasible exchange with a finite or improving delta
+    return bestExchange(s, s.pos[x], s.pos[y], mv, f, pct10(r) < crossShare * 1024);
 }
 // Default share of the rcn operator. AN_NORECON=1 turns off rcn and the list re-ranking
 // (baseline behaviour); AN_RCNW=<w> overrides the share (test knob).
 static void reconInit() {
+    if (const char* e = getenv("AN_CROSS")) crossShare = atof(e);
     double w = 0.06;
     if (const char* e = getenv("AN_RCNW")) w = atof(e);
     if (envFlag("AN_NORECON")) w = 0;
@@ -2292,7 +2347,46 @@ static double T0g = 0, T1g = 0; static int saFallback = 0; static ll nWorseSampl
 // are unaffected. Promotion and the final result always use the true objective.
 static const double DRIFT_FP = 0.1, DRIFT_TH = 0.06, DRIFT_M0 = 10, DRIFT_END = 0.85;
 static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe, 0 off, 1 on
+// Chained exchanges from the incumbent, as in Lin-Kernighan: each step makes the best exchange at the
+// ends of the arcs just cut, without restoring a cut arc, even if the order gets worse; the chain is
+// kept as soon as it beats the incumbent. Used for the last CHAIN_FR of the walk's time.
+static double chainFr = 0.05;       // AN_CHAIN
+static ll nChain = 0, nChainOk = 0;
+static void chainPolish(double end) {
+    State root, s; root.init(bestOrd);
+    while (elapsed() < end) {
+        Mv m; ull r = rng();
+        WKC(16, 20);
+        if (!proposeRecon(root, m, r | 1023ull << 43, Filt())) continue;   // never a cross exchange
+        s = root; nChain++;
+        int ban[32], nb = 0;
+        for (int depth = 0; depth < 9; depth++) {
+            int cut[3] = {m.t, m.a, m.a + m.len}; const short* o = s.ob + PAD;
+            for (int i : cut) ban[nb++] = o[i - 1] * 512 + o[i];
+            applyMove(s, m);
+            if (better(keyOf(s.G, s.C, s.E), bestKey) && promote(s)) { root = s; nChainOk++; break; }
+            if (elapsed() >= end) return;
+            double best = -INFINITY; Mv v;
+            auto banned = [&](int a, int b) { return find(ban, ban + nb, a * 512 + b) != ban + nb; };
+            auto tryArc = [&](int x, int y) {
+                if (banned(x, y) || !bestExchange(s, s.pos[x], s.pos[y], v, Filt(), false)) return;
+                int j = v.t, k = v.a, l = k + v.len;
+                if (banned(o[j - 1], o[k]) || banned(o[l - 1], o[j]) || banned(o[k - 1], o[l])) return;
+                double d = deltaLog(s.G, v.dG, v.dC, v.dE);
+                if (d > best) best = d, m = v;
+            };
+            for (int i : {cut[0], cut[0] + m.len, cut[2]}) {
+                if (i > 0) { const Nb& l = nbL[1][o[i - 1]]; for (int q = 0; q < l.n; q++) tryArc(o[i - 1], l.v[q]); }
+                if (i < N) { const Nb& l = nbL[0][o[i]]; for (int q = 0; q < l.n; q++) tryArc(l.v[q], o[i]); }
+            }
+            if (best == -INFINITY) break;
+        }
+    }
+}
 static void runSA(State cur, double tEnd, double t1frac) {
+    const double tAll = tEnd;
+    if (const char* e = getenv("AN_CHAIN")) chainFr = atof(e);
+    if (rcnOn) tEnd -= max(0.0, tEnd - elapsed()) * chainFr;
     saEnd = tEnd;
     // calibration: sample strictly worsening, legal, budget-feasible, finite moves
     vector<double> w;
@@ -2303,10 +2397,10 @@ static void runSA(State cur, double tEnd, double t1frac) {
         if (d < 0 && isfinite(d)) w.push_back(-d);
     }
     nWorseSamples = w.size();
-    if (w.size() < 30) { saFallback = 1; runPD(cur, tEnd); return; }
+    if (w.size() < 30) { saFallback = 1; runPD(cur, tAll); return; }
     nth_element(w.begin(), w.begin() + w.size() / 2, w.end());
     double m = w[w.size() / 2];
-    if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
+    if (!(m > 0)) { saFallback = 1; runPD(cur, tAll); return; }
     T0g = m / log(2.0); T1g = T0g * t1frac;
     double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
     bool probe = !envFlag("ANNEAL_NODRIFT"), rf = false;
@@ -2358,6 +2452,10 @@ static void runSA(State cur, double tEnd, double t1frac) {
         }
     }
     if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d lists=%d assignment max %.4f s\n", driftD, driftOn, rkN, apMax);
+    double before = bestKey.v;
+    if (rcnOn && chainFr > 0) chainPolish(tAll);
+    if (envFlag("MERGED_LOG")) fprintf(stderr, "CHAIN tries=%lld wins=%lld log_delta=%.6f\n", nChain, nChainOk, bestKey.v - before);
+    tEnd = tAll;
     // short final descent from the incumbent (same for both modes would be redundant for PD)
     State b; b.init(bestOrd);
     descend(b, tEnd + 0.05, max(2000, 30 * N));
