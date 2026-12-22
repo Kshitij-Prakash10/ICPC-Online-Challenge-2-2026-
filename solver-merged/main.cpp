@@ -2219,8 +2219,10 @@ static const double DRIFT_FP = 0.1, DRIFT_TH = 0.06, DRIFT_M0 = 10, DRIFT_END = 
 // T / w, w = the marginal value of cost there (measured 10 to 100 times the weight 1 of the
 // objective), so most acceptable moves are blocked. The walk therefore carries cost weight cw / B
 // itself (cwX = (cw - 1) / B), adjusted at every clock check from T and the slack alone so that the
-// slack stays near CW_M * T / cw. A loose budget keeps cw at 1, the plain objective. AN_NOCW=1: off.
-static const double CW_M = 5, CW_ETA = 0.002, CW_MAX = 200;
+// slack stays near CW_M * T / cw. A loose budget keeps cw at 1, the plain objective. It starts at
+// fraction CW_FR of the time: a walk that touches the budget only while hot is better left alone.
+// AN_NOCW=1: off.
+static const double CW_M = 5, CW_ETA = 0.002, CW_MAX = 200, CW_FR = 0.3;
 static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe, 0 off, 1 on
 static void runSA(State cur, double tEnd, double t1frac) {
     saEnd = tEnd;
@@ -2257,7 +2259,7 @@ static void runSA(State cur, double tEnd, double t1frac) {
                 } else if (fr >= 0.5 * DRIFT_FP) { dSum += (double)(cur.C - c0) / (double)B; dN++; }
             }
             lam = driftOn == 1 && fr < DRIFT_END ? (DRIFT_M0 - 1) * (1 - fr / DRIFT_END) / (double)B : 0.0;
-            if (cwOn) cw = min(CW_MAX, max(1.0, cw * (1 + CW_ETA * max(-1.0, 1 - (double)(B - cur.C) * iB * cw / (CW_M * T))))), cwX = (cw - 1) * iB;
+            if (cwOn && fr > CW_FR) cw = min(CW_MAX, max(1.0, cw * (1 + CW_ETA * max(-1.0, 1 - (double)(B - cur.C) * iB * cw / (CW_M * T))))), cwX = (cw - 1) * iB;
             lx = lam + cwX;
         }
         ull r = rng(), q = rng(); int op = pickOp(r); Mv mv; ST.att[op]++;
