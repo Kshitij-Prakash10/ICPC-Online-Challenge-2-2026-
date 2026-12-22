@@ -2014,7 +2014,7 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
 // Cross exchange: [i, k) and [j, e), both up to XCAP long, change places around the fixed middle
 // [k, j), so that px and py become adjacent; out(k, e) for every legal pair of cuts.
 static const int XCAP = 8;
-static double crossShare = 0.25;    // of the rcn proposals (AN_CROSS)
+static double crossShare = 0.47;    // of the rcn proposals (AN_CROSS)
 template <class F> static inline void crossCands(const State& s, int i, int j, F out) {
     const short *o = s.ob + PAD, *wl = s.w[1] + PAD, *wr = s.w[0] + PAD;
     if (i + 1 >= j || j >= N) return;
@@ -2077,7 +2077,7 @@ INL bool bestExchange(const State& s, int px, int py, Mv& mv, const Filt& f, boo
     WKC(14, 8 * nc);
     return mv.type >= 0;   // else no budget-feasible exchange with a finite or improving delta
 }
-static int wSel = 0, xFall = 0;   // AN_WSEL (1: reduced cost, 2: third candidate), AN_XFALL
+static int wSel = 3, xFall = 1;   // AN_WSEL (1: reduced cost, 2: third candidate), AN_XFALL
 INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
     const unsigned* A = s.ab + PAD; const short* o = s.ob + PAD;
     // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
@@ -2100,7 +2100,7 @@ static void reconInit() {
     if (const char* e = getenv("AN_CROSS")) crossShare = atof(e);
     if (const char* e = getenv("AN_WSEL")) wSel = atoi(e);
     if (const char* e = getenv("AN_XFALL")) xFall = atoi(e);
-    double w = 0.06;
+    double w = 0.18;
     if (const char* e = getenv("AN_RCNW")) w = atof(e);
     if (envFlag("AN_NORECON")) w = 0;
     if (w <= 0) return;
@@ -2364,7 +2364,7 @@ static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe,
 // Chained exchanges from the incumbent, as in Lin-Kernighan: each step makes the best exchange at the
 // ends of the arcs just cut, without restoring a cut arc, even if the order gets worse; the chain is
 // kept as soon as it beats the incumbent. Used for the last CHAIN_FR of the walk's time.
-static double chainFr = 0.05;       // AN_CHAIN
+static double chainFr = 0.085;       // AN_CHAIN
 static ll nChain = 0, nChainOk = 0;
 static void chainPolish(double end) {
     State root, s; root.init(bestOrd);
