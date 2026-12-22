@@ -1570,7 +1570,9 @@ static const unsigned SRB = 0x3fffffffu;
 static inline ull srq(int u, int v) { return SRm[u * (N + 1) + v] & SRB; }
 struct Ag { unsigned short b[3]; };         // agent u: rAdj[b[0], b[1]) = direct predecessors, [b[1], b[2]) = successors
 static Ag agL[512];
-static short rAdj[2 * 5000 + 8];            // transitive reduction of the precedence DAG
+// Transitive reduction of the precedence DAG. Every list has a positive even length: predecessor lists
+// are padded with agent N + 1 (position -1), successor lists with N + 2 (position N).
+static short rAdj[2 * 5000 + 2048];
 struct Adj { const short *b_, *e_; const short* begin() const { return b_; } const short* end() const { return e_; } size_t size() const { return e_ - b_; } };
 static inline Adj rPred(int u) { return {rAdj + agL[u].b[0], rAdj + agL[u].b[1]}; }
 static inline Adj rSucc(int u) { return {rAdj + agL[u].b[1], rAdj + agL[u].b[2]}; }
@@ -1579,45 +1581,41 @@ typedef int V4 __attribute__((vector_size(16)));
 typedef short V8 __attribute__((vector_size(16)));
 template <class V> static inline V ld(const void* p) { V v; memcpy(&v, p, 16); return v; }
 template <class V> static inline void st(void* p, V v) { memcpy(p, &v, 16); }
-// Move p[l, m) up by d (or down, d < 0) and add c, in 16-byte steps; the bytes outside the target
-// range that the last step touches are saved and written back.
-template <class V, class T> static inline void shiftAdd(T* p, int l, int m, int d, V cv) {
-    const int K = 16 / sizeof(T);
-    if (d > 0) {
-        V sv = ld<V>(p + l + d - K);
-        for (int k = m; k > l; k -= K) st(p + k + d - K, ld<V>(p + k - K) + cv);
-        st(p + l + d - K, sv);
+// Exchange [l, m) and [m, e) in three arrays at once, 16 bytes at a time; cx and cy are added to the
+// elements of the first and second part. Bytes that a last step touches outside its range are saved
+// and written back.
+template <class V, class T> static inline void rot3(T* p0, T* p1, T* p2, int l, int m, int e, V cx0, V cy0, V cx1, V cy1) {
+    const int K = 16 / sizeof(T); int lx = m - l, ly = e - m, up = ly <= lx, n = up ? ly : lx, from = up ? m : l, to = up ? l : l + ly;
+    V b0[CAP / K], b1[CAP / K], b2[CAP / K], a0 = up ? cy0 : cx0, a1 = up ? cy1 : cx1, s0, s1, s2;
+    for (int k = 0, j = 0; k < n; k += K, j++) { b0[j] = ld<V>(p0 + from + k) + a0; b1[j] = ld<V>(p1 + from + k) + a1; b2[j] = ld<V>(p2 + from + k); }
+    if (up) {
+        int z = l + n - K; s0 = ld<V>(p0 + z); s1 = ld<V>(p1 + z); s2 = ld<V>(p2 + z);
+        for (int k = m - K; k > l - K; k -= K) { st(p0 + k + n, ld<V>(p0 + k) + cx0); st(p1 + k + n, ld<V>(p1 + k) + cx1); st(p2 + k + n, ld<V>(p2 + k)); }
+        st(p0 + z, s0); st(p1 + z, s1); st(p2 + z, s2);
     } else {
-        V sv = ld<V>(p + m + d);
-        for (int k = l; k < m; k += K) st(p + k + d, ld<V>(p + k) + cv);
-        st(p + m + d, sv);
+        s0 = ld<V>(p0 + to); s1 = ld<V>(p1 + to); s2 = ld<V>(p2 + to);
+        for (int k = m; k < e; k += K) { st(p0 + k - n, ld<V>(p0 + k) + cy0); st(p1 + k - n, ld<V>(p1 + k) + cy1); st(p2 + k - n, ld<V>(p2 + k)); }
+        st(p0 + to, s0); st(p1 + to, s1); st(p2 + to, s2);
     }
-}
-// Exchange p[l, m) and p[m, e); cx and cy are added to the elements of the first and second part.
-template <class V, class T> static inline void rot(T* p, int l, int m, int e, V cx, V cy) {
-    T tb[CAP]; const int K = 16 / sizeof(T); int lx = m - l, ly = e - m;
-    if (ly <= lx) {
-        for (int k = 0; k < ly; k += K) st(tb + k, ld<V>(p + m + k));
-        shiftAdd<V>(p, l, m, ly, cx);
-        for (int k = 0; k < ly; k++) p[l + k] = tb[k] + (T)cy[0];
-    } else {
-        for (int k = 0; k < lx; k += K) st(tb + k, ld<V>(p + l + k));
-        shiftAdd<V>(p, m, e, -lx, cy);
-        for (int k = 0; k < lx; k++) p[l + ly + k] = tb[k] + (T)cx[0];
-    }
+    s0 = ld<V>(p0 + to + n); s1 = ld<V>(p1 + to + n); s2 = ld<V>(p2 + to + n);
+    for (int k = 0, j = 0; k < n; k += K, j++) { st(p0 + to + k, b0[j]); st(p1 + to + k, b1[j]); st(p2 + to + k, b2[j]); }
+    st(p0 + to + n, s0); st(p1 + to + n, s1); st(p2 + to + n, s2);
 }
 struct State {
     // per position k, offset PAD: agent, its window (0-based), O and W prefix sums over [0, k), packed
     // pair (k-1, k); o(-1) = o(N) = N (sentinel)
     short ob[CAP], wl[CAP], wr[CAP], pos[CAP];
     int po[CAP], pw[CAP]; unsigned ab[CAP];
-    unsigned short bits[2 * MAXL][CAP / 16 + 4];   // layer k-1 (+ MAXL), bit p: agent at p cannot shift right (left) by k
+    // layer k-1, bit p: the agent at p cannot shift right by k; layer MAXL+k-1, bit 511-p: it cannot
+    // shift left by k. 32 groups of 16 bits; nz: which groups of a layer are not empty.
+    unsigned short bits[2 * MAXL][32]; unsigned nz[2 * MAXL];
     ll C = 0, G = 0, E = 0;
     vector<int> ord() const { return vector<int>(ob + PAD, ob + PAD + N); }
     void init(const vector<int>& o) {
         WKC(6, N);
         memset((void*)this, 0, sizeof *this);
-        ob[PAD - 1] = ob[PAD + N] = (short)N;
+        ob[PAD - 1] = (short)N; for (int k = 0; k < PAD; k++) ob[PAD + N + k] = (short)N;
+        pos[N + 1] = -1; pos[N + 2] = (short)N;
         for (int k = 0; k < N; k++) {
             int x = o[k]; ob[PAD + k] = (short)x; pos[x] = (short)k; wl[PAD + k] = (short)(lo0[x] - 1); wr[PAD + k] = (short)(hi0[x] - 1);
             po[PAD + k + 1] = po[PAD + k] + (int)O[x]; pw[PAD + k + 1] = pw[PAD + k] + (int)W[x];
@@ -1629,84 +1627,69 @@ struct State {
     void setBits(int l, int e) {   // positions [l, e) changed
         for (int g = l >> 4; g <= (e - 1) >> 4; g++) {
             const short *R = wr + PAD + 16 * g, *L = wl + PAD + 16 * g;
+            unsigned a[2 * MAXL];
 #ifdef __SSE2__
             __m128i k0 = _mm_add_epi16(_mm_set1_epi16((short)(16 * g)), _mm_set_epi16(7, 6, 5, 4, 3, 2, 1, 0)), k1 = _mm_add_epi16(k0, _mm_set1_epi16(8));
-            __m128i r0 = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)R), k0), r1 = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)(R + 8)), k1);
-            __m128i l0 = _mm_sub_epi16(k0, _mm_loadu_si128((const __m128i*)L)), l1 = _mm_sub_epi16(k1, _mm_loadu_si128((const __m128i*)(L + 8)));
-            __m128i rr = _mm_packs_epi16(r0, r1), ll_ = _mm_packs_epi16(l0, l1);   // slacks, saturated to 8 bits
+            __m128i x = _mm_packs_epi16(_mm_sub_epi16(ld<__m128i>(R), k0), _mm_sub_epi16(ld<__m128i>(R + 8), k1));   // slacks, saturated to 8 bits
+            __m128i y = _mm_packs_epi16(_mm_sub_epi16(k0, ld<__m128i>(L)), _mm_sub_epi16(k1, ld<__m128i>(L + 8)));
+            y = _mm_shuffle_epi32(_mm_shufflehi_epi16(_mm_shufflelo_epi16(y, 27), 27), 78);   // reverse the 16 bytes
+            y = _mm_or_si128(_mm_slli_epi16(y, 8), _mm_srli_epi16(y, 8));
             for (int q = 0; q < MAXL; q++) {
                 __m128i c = _mm_set1_epi8((char)(q + 1));
-                bits[q][g] = (unsigned short)_mm_movemask_epi8(_mm_cmpgt_epi8(c, rr)); bits[MAXL + q][g] = (unsigned short)_mm_movemask_epi8(_mm_cmpgt_epi8(c, ll_));
+                a[q] = _mm_movemask_epi8(_mm_cmpgt_epi8(c, x)); a[MAXL + q] = _mm_movemask_epi8(_mm_cmpgt_epi8(c, y));
             }
 #else
             for (int q = 0; q < MAXL; q++) {
-                int a = 0, b = 0;
-                for (int i = 0; i < 16; i++) { a |= (R[i] - (16 * g + i) <= q) << i; b |= (16 * g + i - L[i] <= q) << i; }
-                bits[q][g] = (unsigned short)a; bits[MAXL + q][g] = (unsigned short)b;
+                a[q] = a[MAXL + q] = 0;
+                for (int i = 0; i < 16; i++) { a[q] |= (R[i] - (16 * g + i) <= q) << i; a[MAXL + q] |= (16 * g + i - L[i] <= q) << (15 - i); }
             }
 #endif
+            for (int q = 0; q < 2 * MAXL; q++) { int h = q < MAXL ? g : 31 - g; bits[q][h] = (unsigned short)a[q]; nz[q] = (nz[q] & ~(1u << h)) | (unsigned)(a[q] != 0) << h; }
         }
+    }
+    int below(int q, int x) const {   // 1 + highest set bit of layer q below x > 0, or 0
+        int c = (x - 1) >> 4; unsigned v = bits[q][c] & (65535u >> (-x & 15)), m = nz[q] & ((1u << c) - 1);
+        int t = v ? c : 31 - __builtin_clz(m | 1);
+        v = v ? v : m ? bits[q][t] : 0;
+        return 16 * t + 31 - __builtin_clz(2 * v + 1);
     }
     void fix(int k) { ab[PAD + k] = k > 0 && k < N ? SRm[ob[PAD + k - 1] * (N + 1) + ob[PAD + k]] : 0; }
 };
-static inline ull word(const unsigned short* b, int w) { ull v; memcpy(&v, b + 4 * w, 8); return v; }
-static inline bool anyBit(const unsigned short* b, int l, int r) {  // any set bit in [l, r]
-    if (l > r) return false;
-    int wl = l >> 6, wr = r >> 6;
-    ull ml = ~0ULL << (l & 63), mr = ~0ULL >> (63 - (r & 63));
-    if (wl == wr) return (word(b, wl) & ml & mr) != 0;
-    ull v = (word(b, wl) & ml) | (word(b, wr) & mr);
-    for (int w = wl + 1; w < wr; w++) v |= word(b, w);
-    return v != 0;
-}
-static inline int lastBitBelow(const unsigned short* b, int a) {  // highest set index < a, or -1
-    if (a <= 0) return -1;
-    int p = a - 1, w = p >> 6;
-    ull m = word(b, w) & (~0ULL >> (63 - (p & 63)));
-    while (true) {
-        if (m) return (w << 6) + 63 - __builtin_clzll(m);
-        if (--w < 0) return -1;
-        m = word(b, w);
-    }
-}
-static inline int firstBitFrom(const unsigned short* b, int a) {  // lowest set index >= a, or N
-    if (a >= N) return N;
-    int w = a >> 6;
-    ull m = word(b, w) & (~0ULL << (a & 63));
-    while (true) {
-        if (m) return min(N, (w << 6) + __builtin_ctzll(m));
-        if (++w >= NW) return N;
-        m = word(b, w);
-    }
-}
-
 enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_REV, OP_RCN, OP_N };
 static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev", "rcn"};
 // type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
 struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 
-// ---- fast versions: O(len * deg + N/64) legality, O(1) cost delta from prefix sums
-// Exterior constraints of block [a, a+len) placed at start t (t != a): precedence with direct
-// neighbours outside the block and the windows of the agents it jumps over.
-static inline bool blockExteriorOk(const State& s, int a, int len, int t) {
-    const short* o = s.ob + PAD;
-    if (t < a) {
-        for (int k = 0; k < len; k++) for (int p : rPred(o[a + k])) { int q = s.pos[p]; if (q >= t && q < a) return false; }
-        return !anyBit(s.bits[len - 1], t, a - 1);
-    } else {
-        for (int k = 0; k < len; k++) for (int p : rSucc(o[a + k])) { int q = s.pos[p]; if (q >= a + len && q < t + len) return false; }
-        return !anyBit(s.bits[MAXL + len - 1], a + len, t + len - 1);
+// ---- fast versions: O(len * deg) legality, O(1) cost delta from prefix sums
+// room: by how many positions block [a, a+len) can move to one side (left 1/0) as it is. The limits
+// are the members' windows, their direct predecessors (successors) outside the block and, unless
+// SOLO, the first agent on that side that cannot shift by len. Both sides run the same instructions on
+// mirrored coordinates (distance from the left or the right end), since the side is a coin flip.
+template <bool SOLO> static inline __attribute__((always_inline)) int room(const State& s, int a, int len, int left) {
+    int mk = left - 1, off = left ? 1 : N + 1, lim = left ? a : N - a - len, v = 0;
+    const short *w = (left ? s.wl : s.wr) + PAD + a, *o = s.ob + PAD + a;
+    WKC(14, 2 * len + NW);
+    if (lim <= 0) return 0;
+    for (int k = 0; k < len; k++) {
+        v = max(v, (w[k] ^ mk) + (left ? -k : N + 1 + k - len));
+        const unsigned short* g = agL[o[k]].b + 1 - left;
+        for (const short *p = rAdj + g[0], *e = rAdj + g[1]; p < e; p += 2) {
+            int x = (s.pos[p[0]] ^ mk) + off, y = (s.pos[p[1]] ^ mk) + off;
+            x = x <= lim ? x : 0; y = y <= lim ? y : 0; v = max(v, max(x, y));
+        }
     }
+    if (!SOLO) v = max(v, s.below(len - 1 + (left ? 0 : MAXL), left ? a : 512 - a - len) + (left ? 0 : N - 512));
+    return lim - v;
 }
 static inline void setGE(Mv& mv, ull P, ull M) { mv.dG = (ll)(P >> 13) - (ll)(M >> 13); mv.dE = (ll)(P & 8191) - (ll)(M & 8191); }
 // Deltas of moving block [a, a+len) to start t != a, reversed if rev (inner pairs not included).
 static inline void blockDelta(const State& s, int a, int len, int t, bool rev, Mv& mv) {
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
-    int b = a + len, ct = t < a ? t : t + len, e = t < a ? a : b, x = rev ? o[b - 1] : o[a], y = rev ? o[a] : o[b - 1];
+    int R = t > a, b = a + len, ct = t + (len & -R), e = a + (len & -R), x = o[rev ? b - 1 : a], y = o[rev ? a : b - 1];
     mv.dC = (ll)(PO[b] - PO[a]) * (PW[e] - PW[ct]) - (ll)(PO[e] - PO[ct]) * (PW[b] - PW[a]);
     setGE(mv, srq(o[a - 1], o[b]) + srq(o[ct - 1], x) + srq(y, o[ct]), (ull)(A[a] & SRB) + (A[b] & SRB) + (A[ct] & SRB));
 }
-// trusted: t was drawn from leftLimit/rightLimit, so the legality checks are skipped
+// trusted: t was drawn from the block's room, so the legality checks are skipped
 static inline bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
     if (len > MAXL) return false;   // not proposed
     mv.type = 0; mv.a = a; mv.len = len; mv.t = t;
@@ -1714,36 +1697,27 @@ static inline bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool
     if (len == 1 && (t == a + 1 || t == a - 1)) {   // adjacent exchange: one pair, two windows
         int p = min(a, t);
         if ((int)s.ab[PAD + p + 1] < 0 || p + 1 > s.wr[PAD + p] || p < s.wl[PAD + p + 1]) return false;
-    } else if (!trusted) {
-        WKC(14, 4 * len + NW);
-        for (int k = 0; k < len; k++) if (t + k < s.wl[PAD + a + k] || t + k > s.wr[PAD + a + k]) return false;
-        if (!blockExteriorOk(s, a, len, t)) return false;
-    }
+    } else if (!trusted && abs(t - a) > room<false>(s, a, len, t < a)) return false;
     blockDelta(s, a, len, t, false, mv);
     WKC(WK_LEGAL, 1);
     return true;
 }
-// known: 1 = the caller already checked x's successors, 2 = y's predecessors
-static inline bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0) {
+// known: 1 = the caller already checked that x can go to j, 2 = that y can go to i
+static inline __attribute__((always_inline)) bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0) {
     mv.type = 1; mv.a = i; mv.t = j; mv.len = 1;
-    if (i > j) swap(i, j), mv.a = i, mv.t = j;
     if (j < i + 2 || i < 0 || j >= N) return false;
-    WKC(14, 8);
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
-    int x = o[i], y = o[j];
-    if (j < s.wl[PAD + i] || j > s.wr[PAD + i] || i < s.wl[PAD + j] || i > s.wr[PAD + j]) return false;
-    // x jumps over (i, j]: no direct successor there; y jumps over [i, j): no direct predecessor
-    if (known != 1) for (int q : rSucc(x)) if (s.pos[q] <= j) return false;
-    if (known != 2) for (int q : rPred(y)) if (s.pos[q] >= i) return false;
+    int x = o[i], y = o[j], c = known == 2;
+    if (room<true>(s, c ? i : j, 1, !c) < j - i || (!known && room<true>(s, i, 1, 0) < j - i)) return false;
     ll sO = PO[j] - PO[i + 1], sW = PW[j] - PW[i + 1], Ox = PO[i + 1] - PO[i], Wx = PW[i + 1] - PW[i], Oy = PO[j + 1] - PO[j], Wy = PW[j + 1] - PW[j];
     mv.dC = sO * (Wx - Wy) + (Oy - Ox) * sW + Oy * Wx - Ox * Wy;
     setGE(mv, srq(o[i - 1], y) + srq(y, o[i + 1]) + srq(o[j - 1], x) + srq(x, o[j + 1]), (ull)(A[i] & SRB) + (A[i + 1] & SRB) + (A[j] & SRB) + (A[j + 1] & SRB));
     WKC(WK_LEGAL, 1);
     return true;
 }
-// trusted: t was drawn from leftLimit/rightLimit (the exterior constraints do not depend on the
-// order inside the block), so only the members' windows and the inner order are checked
-static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
+// t is a or within the unreversed block's room (the exterior constraints do not depend on the order
+// inside the block), so only the members' windows and the inner order are checked
+static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv) {
     if (len > MAXL) return false;
     mv.type = 2; mv.a = a; mv.len = len; mv.t = t;
     if (len < 2 || t < 0 || t + len > N || a < 0 || a + len > N) return false;
@@ -1759,7 +1733,6 @@ static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv, bool t
     }
     if ((int)bad < 0) return false;
     if (t != a) {
-        if (!trusted && !blockExteriorOk(s, a, len, t)) return false;
         blockDelta(s, a, len, t, true, mv);
     } else {
         int b = a + len; mv.dC = 0;
@@ -1769,27 +1742,6 @@ static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv, bool t
     WKC(WK_LEGAL, 1);
     return true;
 }
-// Legal start range of block [a, a+len) without reversal, one side at a time: every t in
-// [leftLimit, a) and in (a, rightLimit] passes evalBlock. Precondition: len <= MAXL.
-static inline int leftLimit(const State& s, int a, int len) {
-    WKC(14, 2 * len + NW);
-    int L = lastBitBelow(s.bits[len - 1], a) + 1;
-    for (int k = 0; k < len; k++) {
-        L = max(L, s.wl[PAD + a + k] - k);
-        for (int p : rPred(s.ob[PAD + a + k])) { int q = s.pos[p]; L = max(L, q < a ? q + 1 : 0); }
-    }
-    return L;
-}
-static inline int rightLimit(const State& s, int a, int len) {
-    WKC(14, 2 * len + NW);
-    int b = a + len, R = firstBitFrom(s.bits[MAXL + len - 1], b);
-    for (int k = 0; k < len; k++) {
-        R = min(R, s.wr[PAD + a + k] - k + len);
-        for (int p : rSucc(s.ob[PAD + a + k])) { int q = s.pos[p]; R = min(R, q >= b ? q : N); }
-    }
-    return R - len;
-}
-
 static void applyRaw(vector<int>& ord, const Mv& mv) {
     if (mv.type == 1) { swap(ord[mv.a], ord[mv.t]); return; }
     int a = mv.a, len = mv.len, t = mv.t;
@@ -1806,15 +1758,14 @@ static void applyMove(State& s, const Mv& mv) {
         swap(o[a], o[t]); s.pos[o[a]] = (short)a; s.pos[o[t]] = (short)t;
         for (int* p : {PO, PW}) { V4 sv = ld<V4>(p + t), c = (p == PO ? dO : dW) - V4{}; for (int k = a; k < t; k += 4) st(p + k, ld<V4>(p + k) + c); st(p + t, sv); }
         s.fix(a); s.fix(a + 1); s.fix(t); s.fix(t + 1);
-        if (hasWin) { swap(wl[a], wl[t]); swap(wr[a], wr[t]); s.setBits(a, a + 1); s.setBits(t, t + 1); }
+        swap(wl[a], wl[t]); swap(wr[a], wr[t]);
+        if (hasWin) { s.setBits(a, a + 1); s.setBits(t, t + 1); }
     } else {
         int l = min(a, t), e = max(a, t) + len, m = t < a ? a : a + len;
         if (t != a) {
             int xO = PO[m - 1] - PO[l - 1], yO = PO[e - 1] - PO[m - 1], xW = PW[m - 1] - PW[l - 1], yW = PW[e - 1] - PW[m - 1];
-            rot<V8>(o, l, m, e, V8{}, V8{});
-            rot<V4>(PO, l, m, e, yO - V4{}, -xO - V4{}); rot<V4>(PW, l, m, e, yW - V4{}, -xW - V4{});
-            rot<V4>(A, l, m, e, V4{}, V4{});
-            if (hasWin) { rot<V8>(wl, l, m, e, V8{}, V8{}); rot<V8>(wr, l, m, e, V8{}, V8{}); }
+            rot3<V8>(o, wl, wr, l, m, e, V8{}, V8{}, V8{}, V8{});
+            rot3<V4>(PO, PW, (int*)A, l, m, e, yO - V4{}, -xO - V4{}, yW - V4{}, -xW - V4{});
         }
         if (mv.type == 2) {
             int tO[MAXL], tW[MAXL];
@@ -1822,10 +1773,10 @@ static void applyMove(State& s, const Mv& mv) {
             for (int k = 0; k + 1 < len; k++) { PO[t + k] = PO[t + k - 1] + tO[len - 1 - k]; PW[t + k] = PW[t + k - 1] + tW[len - 1 - k]; }
             reverse(o + t, o + t + len);
             for (int k = 1; k < len; k++) s.fix(t + k);
-            if (hasWin) reverse(wl + t, wl + t + len), reverse(wr + t, wr + t + len);
+            reverse(wl + t, wl + t + len); reverse(wr + t, wr + t + len);
         }
         s.fix(l); s.fix(l + e - m); s.fix(e);
-        for (int k = l; k < e; k++) s.pos[o[k]] = (short)k;
+        for (int k = l; k < e; k += 4) for (int z = 0; z < 4; z++) s.pos[o[k + z]] = (short)(k + z);   // o[N..] = N is a dummy
         if (hasWin) s.setBits(l, e);
     }
     s.C += mv.dC; s.G += mv.dG; s.E += mv.dE;
@@ -1874,6 +1825,8 @@ static void buildNeighbours() {
     }
     int na = 0;
     for (int u = 0; u < N; u++) {
+        while (pr[u].empty() || pr[u].size() & 1) pr[u].push_back(N + 1);
+        while (sc[u].empty() || sc[u].size() & 1) sc[u].push_back(N + 2);
         agL[u].b[0] = (unsigned short)na; for (int v : pr[u]) rAdj[na++] = (short)v;
         agL[u].b[1] = (unsigned short)na; for (int v : sc[u]) rAdj[na++] = (short)v;
         agL[u].b[2] = (unsigned short)na;
@@ -1945,7 +1898,7 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
         if (gl > RGAP) return;
         int sl[2] = {-1, -1};   // common right / left slack of the gap (capped), scanned when needed
         auto gapShift = [&](int side, int d) {   // can every gap member shift by d (side 0 right, 1 left)?
-            if (d <= MAXL) return !anyBit(s.bits[(side ? MAXL : 0) + d - 1], ga, gb - 1);
+            if (d <= MAXL) return side ? s.below(MAXL + d - 1, 512 - ga) <= 512 - gb : s.below(d - 1, gb) <= ga;
             if (sl[side] < 0) {
                 int m = RCAP; WKC(14, gl);
                 for (int p = ga; p < gb && m > MAXL; p++) m = min(m, side ? p - wl[p] : wr[p] - p);
@@ -2036,12 +1989,9 @@ static inline int sideDist(ull r, int m, int c = 10) { return 1 + pick21(r, pct1
 // Target start for block [a, a+len) on a random side of its legal range (the other side if
 // that one is empty); -1 if the block cannot move.
 static inline __attribute__((always_inline)) int pickTarget(const State& s, int a, int len, ull r) {
-    bool left = side1(r);
-    for (int side = 0; side < 2; side++, left = !left) {
-        if (left) { int m = a - leftLimit(s, a, len); if (m > 0) return a - sideDist(r, m); }
-        else { int m = rightLimit(s, a, len) - a; if (m > 0) return a + sideDist(r, m); }
-    }
-    return -1;
+    int left = side1(r), m = room<false>(s, a, len, left);
+    if (m <= 0) { left ^= 1; m = room<false>(s, a, len, left); if (m <= 0) return -1; }
+    m = sideDist(r, m); return left ? a - m : a + m;
 }
 // Propose a move; returns true if structurally legal (deltas filled). Block moves draw their
 // target from the block's legal range, so they are legal by construction unless the block
@@ -2052,8 +2002,13 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
     if (N < 2) return false;
     switch (op) {
     case OP_ADJ: { int a = pick22(r, N - 1); return evalBlock(s, a, 1, a + 1, mv); }
-    case OP_INS: case OP_BLK: {
-        int len = op == OP_INS ? 1 : 2 + len3(q);
+    case OP_INS: {
+        int a = pick22(r, N), t = pickTarget(s, a, 1, r);
+        if (t < 0) return false;
+        return evalBlock(s, a, 1, t, mv, true);
+    }
+    case OP_BLK: {
+        int len = 2 + len3(q);
         if (len >= N) return false;
         int a = pick22(r, N - len + 1), t = pickTarget(s, a, len, r);
         if (t < 0) return false;
@@ -2098,25 +2053,16 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
             t = pickTarget(s, a, len, r);
             if (t < 0) t = a;
         }
-        return evalRev(s, a, len, t, mv, true);
+        return evalRev(s, a, len, t, mv);
     }
     case OP_RCN: return proposeRecon(s, mv, r);
     case OP_SWP: {
         if (N < 3) return false;
-        const short* o = s.ob + PAD;
-        if (side1(r)) {   // x = o[i] goes right to j: j < first direct successor, window
-            int i = pick22(r, N - 2), x = o[i], R = s.wr[PAD + i];
-            for (int z : rSucc(x)) R = min(R, s.pos[z] - 1);
-            int m = R - i - 1;   // j in [i+2, R]
-            if (m <= 0) return false;
-            return evalSwap(s, i, i + 1 + sideDist(r, m, 12), mv, 1);
-        } else {               // y = o[j] goes left to i: i > last direct predecessor, window
-            int j = 2 + pick22(r, N - 2), y = o[j], L = s.wl[PAD + j];
-            for (int z : rPred(y)) L = max(L, s.pos[z] + 1);
-            int m = j - 1 - L;   // i in [L, j-2]
-            if (m <= 0) return false;
-            return evalSwap(s, j - 1 - sideDist(r, m, 12), j, mv, 2);
-        }
+        // an agent and one that it can pass, at distance >= 2
+        int left = !side1(r), a = pick22(r, N - 2) + 2 * left, m = room<true>(s, a, 1, left) - 1;
+        if (m <= 0) return false;
+        m = 1 + sideDist(r, m, 12);
+        return evalSwap(s, left ? a - m : a, left ? a : a + m, mv, 1 + left);
     }
     }
     return false;
@@ -2313,10 +2259,10 @@ static void selfTest(const vector<int>& start) {
         Mv m; bool lg;
         if (kind == 0) { if (t == a) continue; lg = evalBlock(s, a, len, t, m); }
         else if (kind == 1) { int j = irand(N); if (j < a + 2) continue; lg = evalSwap(s, a, j, m); }
-        else { if (len < 2) continue; lg = evalRev(s, a, len, t, m); }
+        else { if (len < 2 || (t != a && abs(t - a) > room<false>(s, a, len, t < a))) continue; lg = evalRev(s, a, len, t, m); }
         if (!check(lg, m)) { if (badCmp < 5) fprintf(stderr, "FAST-MISMATCH kind=%d a=%d len=%d t=%d legal=%d\n", kind, a, len, t, lg); badCmp++; }
         if (it % 199 == 0) {
-            int L = leftLimit(s, a, len), R = rightLimit(s, a, len);
+            int L = a - room<false>(s, a, len, 1), R = a + room<false>(s, a, len, 0);
             for (int u = 0; u + len <= N; u++) if (u != a) {
                 Mv m3; m3.type = 0; m3.a = a; m3.len = len; m3.t = u;
                 vector<int> o2 = s.ord(); applyRaw(o2, m3);
@@ -2327,7 +2273,7 @@ static void selfTest(const vector<int>& start) {
         if (propose(s, irand(OP_N), mv)) applyMove(s, mv);
         if (it % 1000 == 0) {
             State f; f.init(s.ord());
-            if (memcmp(&f, &s, sizeof f)) badState++;
+            f.pos[N] = s.pos[N]; if (memcmp(&f, &s, sizeof f)) badState++;
         }
     }
     fprintf(stderr, "selftest-fast N=%d checked=%lld (legal %lld) mismatch=%lld range_mismatch=%lld state_mismatch=%lld\n", N, nCmp, nCmpLegal, badCmp, badRange, badState);
@@ -2366,7 +2312,7 @@ static void selfTest(const vector<int>& start) {
         if (propose(s, irand(OP_N), m)) applyMove(s, m);
     }
     B = B0;
-    { State f; f.init(s.ord()); if (memcmp(&f, &s, sizeof f)) badState++; }
+    { State f; f.init(s.ord()); f.pos[N] = s.pos[N]; if (memcmp(&f, &s, sizeof f)) badState++; }
     fprintf(stderr, "selftest-rcn N=%d cands=%lld missing=%lld false_legal=%lld moves=%lld move_mismatch=%lld state_mismatch=%lld\n", N, rTot, rMiss, rFalse, rMoves, rDelta, badState);
 }
 
