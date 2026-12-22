@@ -1786,22 +1786,18 @@ static vector<char> nbOk;           // arc i -> j allowed by structure and windo
 // Lists of the K best arcs by S/H - 0.002 R / 1000 at quality scale H. Built at H = Hest; with
 // rcn on they are re-ranked at the current H every 2^20 arc proposals (the gain/risk trade-off
 // moves with H).
+static void nbAdd(int side, int u, int v, double key) {   // keep the 10 smallest keys, ties by arrival
+    static double ks[2][512][10];
+    Nb& l = nbL[side][u]; double* k = ks[side][u]; int n = l.n;
+    if (n < 10) l.n++; else if (!(key < k[--n])) return;
+    for (; n && key < k[n - 1]; n--) k[n] = k[n - 1], l.v[n] = l.v[n - 1];
+    k[n] = key; l.v[n] = (short)v;
+}
 static void rankLists(double H) {
-        const int K = 10;
-    vector<pair<double,int>> v;
-    for (int i = 0; i < N; i++) {
-        v.clear();
-        for (int j = 0; j < N; j++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), j});
-        int k = min((int)v.size(), K);
-        partial_sort(v.begin(), v.begin() + k, v.end());
-        nbL[1][i].n = (short)k; for (int q = 0; q < k; q++) nbL[1][i].v[q] = (short)v[q].second;
-    }
-    for (int j = 0; j < N; j++) {
-        v.clear();
-        for (int i = 0; i < N; i++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), i});
-        int k = min((int)v.size(), K);
-        partial_sort(v.begin(), v.begin() + k, v.end());
-        nbL[0][j].n = (short)k; for (int q = 0; q < k; q++) nbL[0][j].v[q] = (short)v[q].second;
+    for (int i = 0; i < N; i++) nbL[0][i].n = nbL[1][i].n = 0;
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (nbOk[i * N + j]) {
+        double key = -(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0);
+        nbAdd(1, i, j, key); nbAdd(0, j, i, key);
     }
 }
 static void buildNeighbours() {
