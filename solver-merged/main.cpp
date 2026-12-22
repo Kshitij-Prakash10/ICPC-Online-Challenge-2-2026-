@@ -1602,9 +1602,9 @@ template <class V, class T> static inline void rot3(T* p0, T* p1, T* p2, int l, 
     st(p0 + to + n, s0); st(p1 + to + n, s1); st(p2 + to + n, s2);
 }
 struct State {
-    // per position k, offset PAD: agent, its window (0-based), O and W prefix sums over [0, k), packed
+    // per position k, offset PAD: agent, its window (w[1] first, w[0] last position), O and W prefix sums over [0, k), packed
     // pair (k-1, k); o(-1) = o(N) = N (sentinel)
-    short ob[CAP], wl[CAP], wr[CAP], pos[CAP];
+    short ob[CAP], w[2][CAP], pos[CAP];
     int po[CAP], pw[CAP]; unsigned ab[CAP];
     // layer k-1, bit p: the agent at p cannot shift right by k; layer MAXL+k-1, bit 511-p: it cannot
     // shift left by k. 32 groups of 16 bits; nz: which groups of a layer are not empty.
@@ -1617,7 +1617,7 @@ struct State {
         ob[PAD - 1] = (short)N; for (int k = 0; k < PAD; k++) ob[PAD + N + k] = (short)N;
         pos[N + 1] = -1; pos[N + 2] = (short)N;
         for (int k = 0; k < N; k++) {
-            int x = o[k]; ob[PAD + k] = (short)x; pos[x] = (short)k; wl[PAD + k] = (short)(lo0[x] - 1); wr[PAD + k] = (short)(hi0[x] - 1);
+            int x = o[k]; ob[PAD + k] = (short)x; pos[x] = (short)k; w[1][PAD + k] = (short)(lo0[x] - 1); w[0][PAD + k] = (short)(hi0[x] - 1);
             po[PAD + k + 1] = po[PAD + k] + (int)O[x]; pw[PAD + k + 1] = pw[PAD + k] + (int)W[x];
             if (k) ab[PAD + k] = SRm[o[k - 1] * (N + 1) + x];
         }
@@ -1626,7 +1626,7 @@ struct State {
     }
     void setBits(int l, int e) {   // positions [l, e) changed
         for (int g = l >> 4; g <= (e - 1) >> 4; g++) {
-            const short *R = wr + PAD + 16 * g, *L = wl + PAD + 16 * g;
+            const short *R = w[0] + PAD + 16 * g, *L = w[1] + PAD + 16 * g;
             unsigned a[2 * MAXL];
 #ifdef __SSE2__
             __m128i k0 = _mm_add_epi16(_mm_set1_epi16((short)(16 * g)), _mm_set_epi16(7, 6, 5, 4, 3, 2, 1, 0)), k1 = _mm_add_epi16(k0, _mm_set1_epi16(8));
@@ -1648,10 +1648,10 @@ struct State {
         }
     }
     int below(int q, int x) const {   // 1 + highest set bit of layer q below x > 0, or 0
-        int c = (x - 1) >> 4; unsigned v = bits[q][c] & (65535u >> (-x & 15)), m = nz[q] & ((1u << c) - 1);
-        int t = v ? c : 31 - __builtin_clz(m | 1);
-        v = v ? v : m ? bits[q][t] : 0;
-        return 16 * t + 31 - __builtin_clz(2 * v + 1);
+        int c = (x - 1) >> 4;
+        unsigned v = bits[q][c] & (65535u >> (-x & 15)), m = (nz[q] & ((1u << c) - 1)) | (unsigned)(v != 0) << c;
+        int t = 31 - __builtin_clz(m | 1);
+        return 16 * t + 31 - __builtin_clz(2 * (bits[q][t] & (65535u >> (-x & 15 & -(t == c)))) + 1);
     }
     void fix(int k) { ab[PAD + k] = k > 0 && k < N ? SRm[ob[PAD + k - 1] * (N + 1) + ob[PAD + k]] : 0; }
 };
@@ -1666,19 +1666,19 @@ struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 // SOLO, the first agent on that side that cannot shift by len. Both sides run the same instructions on
 // mirrored coordinates (distance from the left or the right end), since the side is a coin flip.
 template <bool SOLO> static inline __attribute__((always_inline)) int room(const State& s, int a, int len, int left) {
-    int mk = left - 1, off = left ? 1 : N + 1, lim = left ? a : N - a - len, v = 0;
-    const short *w = (left ? s.wl : s.wr) + PAD + a, *o = s.ob + PAD + a;
+    int mk = left - 1, off = 1 + (N & mk), of2 = (N + 1 - len) & mk, lim = (a ^ mk) + of2, v = 0;
+    const short *w = s.w[left] + PAD + a, *o = s.ob + PAD + a;
     WKC(14, 2 * len + NW);
     if (lim <= 0) return 0;
     for (int k = 0; k < len; k++) {
-        v = max(v, (w[k] ^ mk) + (left ? -k : N + 1 + k - len));
+        v = max(v, ((w[k] - k) ^ mk) + of2);
         const unsigned short* g = agL[o[k]].b + 1 - left;
         for (const short *p = rAdj + g[0], *e = rAdj + g[1]; p < e; p += 2) {
             int x = (s.pos[p[0]] ^ mk) + off, y = (s.pos[p[1]] ^ mk) + off;
-            x = x <= lim ? x : 0; y = y <= lim ? y : 0; v = max(v, max(x, y));
+            x &= -(x <= lim); y &= -(y <= lim); v = max(v, max(x, y));
         }
     }
-    if (!SOLO) v = max(v, s.below(len - 1 + (left ? 0 : MAXL), left ? a : 512 - a - len) + (left ? 0 : N - 512));
+    if (!SOLO) v = max(v, s.below(len - 1 + (MAXL & mk), lim + ((512 - N) & mk)) + ((N - 512) & mk));
     return lim - v;
 }
 static inline void setGE(Mv& mv, ull P, ull M) { mv.dG = (ll)(P >> 13) - (ll)(M >> 13); mv.dE = (ll)(P & 8191) - (ll)(M & 8191); }
@@ -1693,11 +1693,7 @@ static inline void blockDelta(const State& s, int a, int len, int t, bool rev, M
 static inline bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
     if (len > MAXL) return false;   // not proposed
     mv.type = 0; mv.a = a; mv.len = len; mv.t = t;
-    if (t == a || t < 0 || t + len > N || a < 0 || a + len > N || len < 1) return false;
-    if (len == 1 && (t == a + 1 || t == a - 1)) {   // adjacent exchange: one pair, two windows
-        int p = min(a, t);
-        if ((int)s.ab[PAD + p + 1] < 0 || p + 1 > s.wr[PAD + p] || p < s.wl[PAD + p + 1]) return false;
-    } else if (!trusted && abs(t - a) > room<false>(s, a, len, t < a)) return false;
+    if (!trusted && (t == a || t < 0 || t + len > N || a < 0 || a + len > N || len < 1 || abs(t - a) > room<false>(s, a, len, t < a))) return false;
     blockDelta(s, a, len, t, false, mv);
     WKC(WK_LEGAL, 1);
     return true;
@@ -1723,7 +1719,7 @@ static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv) {
     if (len < 2 || t < 0 || t + len > N || a < 0 || a + len > N) return false;
     WKC(14, len * len + 4 * len + NW);
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
-    for (int k = 0; k < len; k++) { int p = t + len - 1 - k; if (p < s.wl[PAD + a + k] || p > s.wr[PAD + a + k]) return false; }
+    for (int k = 0; k < len; k++) { int p = t + len - 1 - k; if (p < s.w[1][PAD + a + k] || p > s.w[0][PAD + a + k]) return false; }
     // an edge inside the block makes some adjacent pair or a pair at distance 2 or 3 ordered
     ll dInt = 0; ull P = 0, M = 0; unsigned bad = 0;
     for (int j = a + 1; j < a + len; j++) {
@@ -1751,7 +1747,7 @@ static void applyRaw(vector<int>& ord, const Mv& mv) {
 }
 static void applyMove(State& s, const Mv& mv) {
     WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
-    short *o = s.ob + PAD, *wl = s.wl + PAD, *wr = s.wr + PAD; int *PO = s.po + PAD + 1, *PW = s.pw + PAD + 1; unsigned* A = s.ab + PAD;
+    short *o = s.ob + PAD, *wl = s.w[1] + PAD, *wr = s.w[0] + PAD; int *PO = s.po + PAD + 1, *PW = s.pw + PAD + 1; unsigned* A = s.ab + PAD;
     int a = mv.a, t = mv.t, len = mv.len;
     if (mv.type == 1) {
         int dO = PO[t] - PO[t - 1] - PO[a] + PO[a - 1], dW = PW[t] - PW[t - 1] - PW[a] + PW[a - 1];
@@ -1783,7 +1779,7 @@ static void applyMove(State& s, const Mv& mv) {
 }
 
 struct Nb { short n, v[10]; };
-static Nb nbSucc[512], nbPred[512];  // top successors (predecessors) by static weight among legal arcs
+static Nb nbL[2][512];  // [1]: top successors, [0]: top predecessors by static weight among legal arcs
 static vector<char> nbOk;           // arc i -> j allowed by structure and windows
 // Lists of the K best arcs by S/H - 0.002 R / 1000 at quality scale H. Built at H = Hest; with
 // rcn on they are re-ranked at the current H every 2^20 arc proposals (the gain/risk trade-off
@@ -1796,14 +1792,14 @@ static void rankLists(double H) {
         for (int j = 0; j < N; j++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), j});
         int k = min((int)v.size(), K);
         partial_sort(v.begin(), v.begin() + k, v.end());
-        nbSucc[i].n = (short)k; for (int q = 0; q < k; q++) nbSucc[i].v[q] = (short)v[q].second;
+        nbL[1][i].n = (short)k; for (int q = 0; q < k; q++) nbL[1][i].v[q] = (short)v[q].second;
     }
     for (int j = 0; j < N; j++) {
         v.clear();
         for (int i = 0; i < N; i++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), i});
         int k = min((int)v.size(), K);
         partial_sort(v.begin(), v.begin() + k, v.end());
-        nbPred[j].n = (short)k; for (int q = 0; q < k; q++) nbPred[j].v[q] = (short)v[q].second;
+        nbL[0][j].n = (short)k; for (int q = 0; q < k; q++) nbL[0][j].v[q] = (short)v[q].second;
     }
 }
 static void buildNeighbours() {
@@ -1891,7 +1887,7 @@ static bool rcnOn = false; static unsigned nbTick = 0;
 struct Tri { int a, m, e; };                     // exchange [a, m) and [m, e)
 static signed char rcnDiff[2 * RCAP + 80];
 template <class F> static inline void reconCands(const State& s, int px, int py, F out) {   // out(a, m, e) for every candidate
-    const short *o = s.ob + PAD, *wl = s.wl + PAD, *wr = s.wr + PAD;
+    const short *o = s.ob + PAD, *wl = s.w[1] + PAD, *wr = s.w[0] + PAD;
     WKC(14, 8);
     if (py > px + 1) {
         int ga = px + 1, gb = py, gl = gb - ga;
@@ -1951,7 +1947,7 @@ static inline bool proposeRecon(const State& s, Mv& mv, ull r) {
     int out = side1(r), x = pick22(r, N), y = irand(N);
     auto w = [&](int u) { unsigned v = A[s.pos[u] + out] & SRB; return (int)(v >> 13) - rw * (int)(v & 8191); };
     if (w(y) < w(x)) x = y;
-    const Nb& nb = (out ? nbSucc : nbPred)[x];
+    const Nb& nb = nbL[out][x];
     if (!nb.n) return false;
     y = nb.v[pick21(r, nb.n)];
     if (!out) swap(x, y);
@@ -1991,7 +1987,7 @@ static inline int sideDist(ull r, int m, int c = 10) { return 1 + pick21(r, pct1
 static inline __attribute__((always_inline)) int pickTarget(const State& s, int a, int len, ull r) {
     int left = side1(r), m = room<false>(s, a, len, left);
     if (m <= 0) { left ^= 1; m = room<false>(s, a, len, left); if (m <= 0) return -1; }
-    m = sideDist(r, m); return left ? a - m : a + m;
+    m = sideDist(r, m); return a + (m ^ -left) + left;
 }
 // Propose a move; returns true if structurally legal (deltas filled). Block moves draw their
 // target from the block's legal range, so they are legal by construction unless the block
@@ -2001,7 +1997,12 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
     mv.type = -1;
     if (N < 2) return false;
     switch (op) {
-    case OP_ADJ: { int a = pick22(r, N - 1); return evalBlock(s, a, 1, a + 1, mv); }
+    case OP_ADJ: {   // adjacent exchange: one pair, two windows
+        int a = pick22(r, N - 1);
+        mv = {0, a, 1, a + 1, 0, 0, 0};
+        if ((int)(s.ab[PAD + a + 1] | (unsigned)(s.w[0][PAD + a] - a - 1) | (unsigned)(a - s.w[1][PAD + a + 1])) < 0) return false;
+        return evalBlock(s, a, 1, a + 1, mv, true);
+    }
     case OP_INS: {
         int a = pick22(r, N), t = pickTarget(s, a, 1, r);
         if (t < 0) return false;
@@ -2016,34 +2017,19 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
     }
     case OP_ARC: {
         if (rcnOn && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
-        int x, y;   // try to make y follow x directly; half from outgoing, half from incoming lists
-        if (side1(r)) {
-            x = pick22(r, N);
-            const Nb& l = nbSucc[x];
-            if (!l.n) return false;
-            y = l.v[pick21(r, l.n)];
-        } else {
-            y = pick22(r, N);
-            const Nb& l = nbPred[y];
-            if (!l.n) return false;
-            x = l.v[pick21(r, l.n)];
-        }
-        int px = s.pos[x], py = s.pos[y];
+        // try to make y follow x directly; half from outgoing, half from incoming lists
+        int out = side1(r), xy[2]; xy[!out] = pick22(r, N);
+        const Nb& l = nbL[out][xy[!out]];
+        if (!l.n) return false;
+        xy[out] = l.v[pick21(r, l.n)];
+        int px = s.pos[xy[0]], py = s.pos[xy[1]], R = -(py > px);
         if (py == px + 1) return false;
-        int len = 1 + (pct10(r) < 410 ? len3(q) : 0);
         // two ways to make y follow x: move the block starting at y to right after x, or the
-        // block ending at x to right before y. Legality checks are cheap, so the second is
-        // tried when the first is illegal.
-        int lenY, aY, tY, lenX, aX, tX;
-        if (py > px) {
-            lenY = min(len, N - py); aY = py; tY = px + 1;
-            lenX = min(len, px + 1); aX = px - lenX + 1; tX = py - lenX;
-        } else {
-            lenY = min(len, px - py); aY = py; tY = px - lenY + 1;
-            lenX = min(len, px - py); aX = px - lenX + 1; tX = py;
-        }
-        if (q >> 63) { swap(lenY, lenX); swap(aY, aX); swap(tY, tX); }
-        return evalBlock(s, aY, lenY, tY, mv) || evalBlock(s, aX, lenX, tX, mv);
+        // block ending at x to right before y; the second is tried when the first is illegal.
+        int len = 1 + (len3(q) & -(pct10(r) < 410)), i = q >> 63, L[2], A[2], T[2];
+        L[0] = min(len, R ? N - py : px - py); A[0] = py; T[0] = px + 1 - (L[0] & ~R);
+        L[1] = min(len, R ? px + 1 : px - py); A[1] = px - L[1] + 1; T[1] = py - (L[1] & R);
+        return evalBlock(s, A[i], L[i], T[i], mv) || evalBlock(s, A[!i], L[!i], T[!i], mv);
     }
     case OP_REV: {
         int len = 2 + len3(q);
@@ -2062,7 +2048,7 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
         int left = !side1(r), a = pick22(r, N - 2) + 2 * left, m = room<true>(s, a, 1, left) - 1;
         if (m <= 0) return false;
         m = 1 + sideDist(r, m, 12);
-        return evalSwap(s, left ? a - m : a, left ? a : a + m, mv, 1 + left);
+        return evalSwap(s, a - (m & -left), a + (m & (left - 1)), mv, 1 + left);
     }
     }
     return false;
