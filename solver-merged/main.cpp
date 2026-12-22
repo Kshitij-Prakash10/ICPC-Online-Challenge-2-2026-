@@ -1621,8 +1621,8 @@ struct State {
         for (int k = 0; k < N; k++) {
             int x = o[k]; ob[PAD + k] = (short)x; pos[x] = (short)k; w[1][PAD + k] = (short)(lo0[x] - 1); w[0][PAD + k] = (short)(hi0[x] - 1);
             po[PAD + k + 1] = po[PAD + k] + (int)O[x]; pw[PAD + k + 1] = pw[PAD + k] + (int)W[x];
-            if (k) ab[PAD + k] = SRm[o[k - 1] * (N + 1) + x];
         }
+        for (int k = 0; k <= N; k++) fix(k);
         setBits(0, N);
         Eval e = evaluate(o); C = e.cost; G = e.G; E = e.E;
     }
@@ -1864,6 +1864,7 @@ static void buildNeighbours() {
     WKC(0, 8 * N * N);
     NW = (N + 63) / 64;
     for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) SRm[i * (N + 1) + j] = (unsigned)Sm[i * N + j] << 13 | (unsigned)Rm[i * N + j] | (desc_[i][j] ? 1u << 31 : 0);
+    for (int i = 0; i <= N; i++) SRm[i * (N + 1) + N] = SRm[N * (N + 1) + i] = 0;   // a refinement window may have been here
     hasWin = false;
     for (int i = 0; i < N; i++) hasWin |= lo0[i] > 1 || hi0[i] < N;
     vector<vector<int>> pr(N), sc(N);
@@ -2464,6 +2465,30 @@ static void selfTest(const vector<int>& start) {
     B = B0;
     { State f; f.init(s.ord()); f.pos[N] = s.pos[N]; if (memcmp(&f, &s, sizeof f)) badState++; }
     fprintf(stderr, "selftest-rcn N=%d cands=%lld missing=%lld false_legal=%lld moves=%lld move_mismatch=%lld state_mismatch=%lld\n", N, rTot, rMiss, rFalse, rMoves, rDelta, badState);
+    // refinement windows: legality and deltas of every proposal inside a loaded window against the full
+    // evaluator on the spliced order, the state after the moves, and the restored full instance
+    ll wMoves = 0, wBad = 0, wState = 0, wRest = 0;
+    vector<unsigned> sr0(SRm, SRm + (N + 1) * (N + 1)); const ll Bs = B;
+    for (int it = 0; it < 300 && N >= 3; it++) {
+        vector<int> P = s.ord(); int n = min(N, 3 + irand(it % 4 ? 60 : 8)), l = irand(N - n + 1), full = N;
+        Eval e = evaluate(P); B = max(Bs, e.cost); Inst F; loadWindow(F, P, l, n);
+        vector<int> id(n); iota(id.begin(), id.end(), 0);
+        State c; c.init(id); c.C = e.cost; c.G = e.G; c.E = e.E;
+        for (int z = 0; z < 100; z++) {
+            Mv m; bool lg = prop(c, irand(OP_N), m); if (!lg) continue;
+            State c0 = c; applyMove(c, m); vector<int> Q = P; for (int i = 0; i < n; i++) Q[l + i] = P[l + c.ob[PAD + i]];
+            swapInst(F); Eval f = evaluate(Q); swapInst(F);
+            wMoves++; wBad += !f.structOk || f.cost != c.C || f.G != c.G || f.E != c.E;
+            if (irand(3) == 0) c = c0;
+        }
+        State d; d.init(c.ord()); d.C = c.C; d.G = c.G; d.E = c.E;
+        for (int i = 0; i < n; i++) wState += d.ab[PAD] != c.ab[PAD] || d.ob[PAD + i] != c.ob[PAD + i] || d.pos[i] != c.pos[i] || d.ab[PAD + i + 1] != c.ab[PAD + i + 1] || d.po[PAD + i + 1] != c.po[PAD + i + 1] || d.pw[PAD + i + 1] != c.pw[PAD + i + 1];
+        vector<int> Q = P; for (int i = 0; i < n; i++) Q[l + i] = P[l + c.ob[PAD + i]];
+        swapInst(F); buildNeighbours(); wRest += N != full || !equal(sr0.begin(), sr0.end(), SRm);
+        if (evaluate(Q).structOk) s.init(Q);
+    }
+    B = Bs;
+    fprintf(stderr, "selftest-win N=%d moves=%lld move_mismatch=%lld state_mismatch=%lld restore_mismatch=%lld\n", N, wMoves, wBad, wState, wRest);
 }
 
 // ---------------------------------------------------------------- main
