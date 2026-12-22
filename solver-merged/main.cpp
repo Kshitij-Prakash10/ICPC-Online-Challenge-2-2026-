@@ -2205,6 +2205,85 @@ static void runPD(State cur, double tEnd) {
     }
 }
 
+// ---------------------------------------------------------------- window refinement
+// Once the walk is frozen, the rest of the time re-anneals windows of RF_L consecutive positions of
+// the incumbent, each from above the freezing temperature down, and keeps a window only if it
+// improves. A window is an instance of its own: its agents are renumbered by position, position
+// limits are shifted, and the sentinel row and column hold the arcs to the two agents next to the
+// window. Cost deltas inside it do not depend on the rest of the order. The refined order replaces
+// the incumbent only through promote (full verification). AN_NOREFINE=1 turns it off.
+static const int RF_L = 60;
+static const double RF_GATE = 0.08, RF_TH = 0.1, RF_UP = 2.75, RF_DOWN = 2.5, RF_SW = 6000;
+static ll rfTry = 0, rfWin = 0;
+struct Inst { int N; vector<ll> O, W; vector<int> Sm, Rm, lo0, hi0, lo, hi; vector<pair<int,int>> edges; vector<vector<int>> succs; vector<bitset<512>> anc, desc_; };
+static void swapInst(Inst& I) {
+    swap(N, I.N); O.swap(I.O); W.swap(I.W); Sm.swap(I.Sm); Rm.swap(I.Rm); lo0.swap(I.lo0); hi0.swap(I.hi0); lo.swap(I.lo); hi.swap(I.hi);
+    edges.swap(I.edges); succs.swap(I.succs); anc.swap(I.anc); desc_.swap(I.desc_);
+    dualU.clear(); rkN = 0; nbTick = 0;
+}
+// Replaces the globals (kept in F) by the instance of the window [l, l + n) of order P.
+static void loadWindow(Inst& F, const vector<int>& P, int l, int n) {
+    Inst I; I.N = n; I.Sm.resize(n * n); I.Rm.resize(n * n); I.succs.resize(n); I.anc.resize(n); I.desc_.resize(n);
+    WKC(0, n * n);
+    for (int i = 0; i < n; i++) {
+        int a = P[l + i]; I.O.push_back(O[a]); I.W.push_back(W[a]);
+        I.lo0.push_back(max(1, lo0[a] - l)); I.hi0.push_back(min(n, hi0[a] - l));
+        for (int j = 0; j < n; j++) {
+            int b = P[l + j]; I.Sm[i * n + j] = Sm[a * N + b]; I.Rm[i * n + j] = Rm[a * N + b];
+            if (desc_[a][b]) I.succs[i].push_back(j), I.desc_[i][j] = I.anc[j][i] = 1;
+        }
+    }
+    I.lo = I.lo0; I.hi = I.hi0;
+    swapInst(I); F = move(I); buildNeighbours();
+    for (int i = 0; i < n; i++) {
+        int a = P[l + i], b = l ? P[l - 1] * F.N + a : -1, c = l + n < F.N ? a * F.N + P[l + n] : -1;
+        SRm[n * (n + 1) + i] = b < 0 ? 0 : (unsigned)F.Sm[b] << 13 | (unsigned)F.Rm[b];
+        SRm[i * (n + 1) + n] = c < 0 ? 0 : (unsigned)F.Sm[c] << 13 | (unsigned)F.Rm[c];
+    }
+}
+static void refine(double tEnd, double Tf) {
+    vector<int> P = bestOrd; Eval e = evaluate(P); State cur; Inst F;
+    int n = min(RF_L, N), at = irand(N);
+    const double iB = 1.0 / (double)B, H0 = Hest, tb = elapsed(); Hest = max(1.0, (double)(Qsum + e.G));
+    buildNeighbours(); tEnd -= 1.5 * (elapsed() - tb);   // the full instance is rebuilt before returning
+    while (elapsed() < tEnd) {
+        int l = min(max(0, at), N - n);
+        at += n / 2; if (at >= N - n / 4) at = -irand(n / 2 + 1);
+        Hest = max(1.0, (double)(Qsum + e.G));
+        loadWindow(F, P, l, n);
+        vector<int> id(n); iota(id.begin(), id.end(), 0);
+        cur.init(id); cur.C = e.cost; cur.G = e.G; cur.E = e.E;
+        double T = Tf * RF_UP, val = 0, top = 0, iH = 1 / Hest; ll k = (ll)(RF_SW * n); const double rat = pow(RF_DOWN, -64.0 / (double)k);
+        short bo[CAP]; memcpy(bo, cur.ob, sizeof bo);
+        for (; k > 0; k--) {
+            if ((k & 63) == 0) { T *= rat; if ((k & 511) == 0 && elapsed() > tEnd) break; }
+            ITER++; ull r = rng(), q = rng(); int op = pickOp(r); Mv mv; ST.att[op]++;
+            double thr = -T * expVar(q);
+            if (!propose(cur, op, mv, r, q, {thr, iH, iB, B - cur.C, true}) || !movFeasible(cur, mv)) continue;
+            double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE);
+            if (!(d > thr)) continue;
+            applyMove(cur, mv); val += d; ST.acc[op]++; ST.imp[op] += d > 0;
+            iH = 1 / max(1.0, (double)(Qsum + cur.G));
+            if (val > top + 1e-12) { top = val; memcpy(bo, cur.ob, sizeof bo); e.cost = cur.C; e.G = cur.G; e.E = cur.E; }
+        }
+        rfTry++; rfWin += top > 0;
+        for (int i = 0; i < n; i++) id[i] = P[l + bo[PAD + i]];
+        copy(id.begin(), id.end(), P.begin() + l);
+        swapInst(F);
+    }
+    buildNeighbours(); Hest = H0;
+    cur.init(P); promote(cur);
+}
+// How strongly cost ties agents to their place: mean over agents of the cost change of a move by N/8
+// positions, in units of the objective worth of one arc of full gain, clipped at 1. A window holds
+// the useful partners of its agents only when this is not negligible.
+static double locality(const State& s) {
+    const int D = max(1, N / 8), *PO = s.po + PAD, *PW = s.pw + PAD; const double u = 1.0 / (double)B * ((double)Qsum + 1e5 * (N - 1)) / 1e5; double z = 0;
+    for (int p = 0; p + D < N; p++) for (int x : {s.ob[PAD + p], s.ob[PAD + p + D]})
+        z += min(1.0, u * fabs((double)W[x] * (PO[p + D] - PO[p]) - (double)O[x] * (PW[p + D] - PW[p])));
+    return z / max(1, 2 * (N - D));
+}
+
 static double T0g = 0, T1g = 0; static int saFallback = 0; static ll nWorseSamples = 0;
 // Cost-drift control for loose budgets. With B well above the cheapest order, the walk at high
 // temperature drifts to expensive orders (far more legal moves raise C than lower it) and does not
@@ -2232,7 +2311,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
     if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
     T0g = m / log(2.0); T1g = T0g * t1frac;
     double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
-    bool probe = !envFlag("ANNEAL_NODRIFT");
+    bool probe = !envFlag("ANNEAL_NODRIFT"), rf = false;
+    double loc = 0, fSum = 0, vf = 1; ll fN = 0; vector<double> fM;   // mean objective of the walk per 2 % of the time
     promote(cur);
     const double iB = 1.0 / (double)B; double iH = Qsum + cur.G > 0 ? 1.0 / (double)(Qsum + cur.G) : 1e300, iHb = 0;
     ll Hb = 0, Cb = 0, Eb = 0;
@@ -2244,8 +2324,16 @@ static void runSA(State cur, double tEnd, double t1frac) {
             if (now > tEnd) break;
             double fr = (now - t0) / max(1e-9, tEnd - t0);
             T = T0g * pow(T1g / T0g, fr);
+            if (rf) {   // frozen when the mean stops rising
+                fSum += keyOf(cur.G, cur.C, cur.E).v; fN++;
+                if (fr * 50 >= (double)fM.size() + 1) {
+                    fM.push_back(fSum / (double)fN); fSum = 0; fN = 0; size_t k = fM.size();
+                    if (k > 16 && fM[k - 1] + fM[k - 2] - fM[k - 5] - fM[k - 6] < RF_TH * 0.16) { vf = fr; break; }
+                }
+            }
             if (probe) {
                 if (fr >= DRIFT_FP) {
+                    loc = locality(cur); rf = loc >= RF_GATE && !envFlag("AN_NOREFINE");
                     probe = false; driftD = dN ? dSum / dN : 0.0; driftOn = driftD >= DRIFT_TH;
                 } else if (fr >= 0.5 * DRIFT_FP) { dSum += (double)(cur.C - c0) / (double)B; dN++; }
             }
@@ -2272,6 +2360,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
         }
     }
     if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d lists=%d assignment max %.4f s\n", driftD, driftOn, rkN, apMax);
+    if (vf < 1) refine(tEnd, T);
+    if (envFlag("MERGED_LOG")) fprintf(stderr, "REFINE loc=%.4f frozen=%.2f windows=%lld better=%lld\n", loc, vf, rfTry, rfWin);
     // short final descent from the incumbent (same for both modes would be redundant for PD)
     State b; b.init(bestOrd);
     descend(b, tEnd + 0.05, max(2000, 30 * N));
