@@ -254,3 +254,19 @@ Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can st
 2. A Sidney-style chain term in the cost bound, only if a prefix search is reintroduced.
 3. Feasibility on `deepunlock`-style hub chains at the planted budget (`reviews/tests/indep_tight/`).
 4. A tight-budget family in the evaluator, so the release suite exercises the repair code.
+
+## Round 2: combined solver
+
+Changes over `aa5cf34` in the annealer (`namespace an`): faster packed state and early rejection; candidate lists ranked by reduced cost; cross exchanges and chained exchanges in the last 8.5 % of the time (ported from the improve-900 submissions); arc choice by reduced cost; window refinement once the walk is frozen; acceptance-driven cooling where the refinement gate is off; adaptive cost weight for binding budgets.
+
+| Build | Judge, 25 preliminary tests |
+|---|---|
+| `aa5cf34` | 895.89 |
+| improve-900 | 899.51 |
+| `12bdc9b` (speed and reduced-cost lists) | 900.88 |
+| this version | not judged yet |
+
+- **Hidden holdout** (103 inputs not used for tuning, 2 seeds, 4.4 s, against `12bdc9b`): +0.136 points per input, 95 % interval [+0.079, +0.215]; 69 better, 16 equal, 18 worse; 0 of 206 runs invalid; slowest run 4.42 s. One tight-budget input accounts for +3.5; without it the mean is +0.103.
+- **Checks:** quick suite 0 failures, both samples match, 53 edge inputs and 12 hard tight inputs valid, self-tests 0 mismatches, ASan/UBSan clean.
+- **Headroom:** with 60 s instead of 4.4 s the combined solver gains +0.49 per input over `aa5cf34` on 10 inputs (one seed). 910 needs +0.56, and is not verified.
+- **Submission file:** `submission.cpp`, 65,434 characters, made by `tools/make_submission.py`, which now also drops test switches, logs and the deterministic work clock (`--keep-clock` keeps the clock).
