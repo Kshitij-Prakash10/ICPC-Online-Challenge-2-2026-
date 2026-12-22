@@ -39,6 +39,8 @@
 //   FB_CGFB=0         no fixpoint-rule fallback construction after the exact-Sidney one (ablation)
 //   FB_RESTART=<digits> target rules cycled by the cost ILS's noisy restarts (default 20; 2 = exact only)
 //   FB_VNS=0          baseline ILS kicks instead of the adaptive kick schedule (ablation)
+//   FB_CSA=0          no cost-annealing stints between ILS rounds (ablation)
+//   FB_CSAT=<hot>/<cold>/<ils s>/<stint s>/<growth>  cost-annealing schedule (test knob)
 //   FB_TRACE=1|2, FB_STATS=1  front-end trace / one-line statistics on stderr
 //   FB_COSTMIN=1      benchmark probe: run the front end to its cutoff without stopping at
 //                     feasibility, print the cheapest cost reached, exit (no order printed)
@@ -895,7 +897,7 @@ static void costRepair(Sol& s, double deadline) {
 static int g_csa = 1;    // FB_CSA=0: no cost annealing
 static double g_csaAt = 0.4, g_csaLen = 0.6, g_csaGrow = 2;  // ILS seconds before each stint, first stint, growth
 static double g_csaHot = 0.4, g_csaCold = 0.004;  // temperatures, in units of (cost of all pairs) / N
-static void costAnneal(double deadline) {
+static void costAnneal(double deadline, double cutoff) {
     double t0 = elapsed(), span = deadline - t0;
     if (N < 3 || span < 0.02) return;
     vector<int> p = cheapest.p, bp = p;
@@ -905,7 +907,7 @@ static void costAnneal(double deadline) {
     ull steps = 0;
     for (ull it = 0;; ++it) {
         if ((it & 1023) == 0) {
-            WKC(WK_MOVE_SCAN, 48 * 1024 + 6 * steps); steps = 0;
+            WKC(WK_MOVE_SCAN, 110 * 1024 + 14 * steps); steps = 0;
             double x = (elapsed() - t0) / span;
             if (x >= 1) break;
             T = unit * g_csaHot * pow(g_csaCold / g_csaHot, x);
@@ -947,7 +949,7 @@ static void costAnneal(double deadline) {
     }
     if (g_trace) fprintf(stderr, "TRACE t=%.4f cost-anneal %.3fs best=%+.5f%%\n", elapsed(), elapsed() - t0, 100.0 * (bc - Bud) / Bud);
     tryOrder(bp, "cost-anneal");
-    if (!best.has) { Sol s; s.load(bp); costRepair(s, elapsed() + span); }
+    if (!best.has) { Sol s; s.load(bp); costRepair(s, cutoff); }
 }
 
 // Random legal kick (ignores cost) used by the cost ILS.
@@ -1250,7 +1252,7 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     while (!best.has && elapsed() < cutoff && cheapest.has) {
         if (g_csa && elapsed() >= tCsa) {
             ll c0 = cheapest.C;
-            costAnneal(min(cutoff, elapsed() + g_csaLen)); g_csaLen *= g_csaGrow;
+            costAnneal(min(cutoff, elapsed() + g_csaLen), cutoff); g_csaLen *= g_csaGrow;
             tCsa = elapsed() + g_csaAt;
             if (cheapest.C < c0) vnsK = 2;
             continue;
