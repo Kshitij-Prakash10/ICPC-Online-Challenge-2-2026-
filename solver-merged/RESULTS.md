@@ -73,6 +73,22 @@ Paired check of the combined build against the previous main, same seeds 1 and 2
 Validity 440/440 for both builds, no flips; max wall 4.418 s before, 4.417 s after.
 The compact judge file is built with `tools/make_submission.py` (51,567 characters).
 
+## Directed reconnections and front-end cost annealing (ICPC910 pass)
+
+Two patches on top of 3e2f4bb: a directed segment-exchange operator in the score annealer (`OP_RCN`,
+off with `AN_NORECON=1`) and cost-only annealing stints in the feasibility front end when 1 s of cost
+ILS has found no feasible order (off with `FB_CSA=0`). Full report:
+`experiments/icpc910-lead/REPORT.md`.
+
+| Check | 3e2f4bb | New |
+|---|---|---|
+| Hidden holdout, 103 inputs x 3 seeds, mean points | 34.7746 | 34.8929 (+0.118, 95% CI +0.091 to +0.149) |
+| Holdout validity | 309/309 | 309/309 |
+| 5 hardest tight-budget inputs x 16 seeds, invalid | 39/80 | 3/80 |
+| Max wall time on the holdout | 4.413 s | 4.410 s |
+
+The compact judge file is now 57,033 characters. No judge run has been made with it.
+
 ## Reproduce
 
 ```bash
@@ -230,7 +246,7 @@ Raw rows are in `ultratight_merged.csv`; the comparison data for the other solve
 
 ## Known failure
 
-Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can still end over budget, and which instances fail varies from run to run because the default search is bounded by wall-clock time (use `MERGED_DETERMINISTIC=1` to replay a run). In the A/B above, 4 of 48 still failed. The budget on these instances is extreme; how often the real tests are this tight is unknown.
+Ultratight budgets (B = the cheapest cost a separate 10 s search reached) can still end over budget, and which instances fail varies from run to run because the default search is bounded by wall-clock time (use `MERGED_DETERMINISTIC=1` to replay a run). In the A/B above, 4 of 48 still failed. The budget on these instances is extreme; how often the real tests are this tight is unknown. The front-end cost annealing above removes most of these failures; `tester_rand_n200_s1_ut` still fails on some seeds.
 
 ## Next steps
 

@@ -29,6 +29,7 @@
 //   SB_NOIMPROVE=1    stop once the feasibility front end has a feasible order (test harness)
 //   MERGED_NOFB=1     skip the fb feasibility front end (ablation)
 //   ANNEAL_MODE=pd    perturb-and-descend instead of SA (ablation)
+//   AN_NORECON=1      no directed reconnection operator and no arc-list re-ranking (baseline)
 //   MERGED_DETERMINISTIC=1  measure every deadline in fitted work-seconds instead of wall time:
 //                     same input + seed -> same output; wall-clock safety stop at TL + 0.15 s
 //                     (MERGED_HARD_WALL=<s> overrides; MERGED_TIME_SCALE=<x> scales the work clock)
@@ -39,6 +40,8 @@
 //   FB_CGFB=0         no fixpoint-rule fallback construction after the exact-Sidney one (ablation)
 //   FB_RESTART=<digits> target rules cycled by the cost ILS's noisy restarts (default 20; 2 = exact only)
 //   FB_VNS=0          baseline ILS kicks instead of the adaptive kick schedule (ablation)
+//   FB_CSA=0          no cost-annealing stints between ILS rounds (ablation)
+//   FB_CSAT=<hot>/<cold>/<first at s>/<stint s>/<gap s>  cost-annealing schedule (test knob)
 //   FB_TRACE=1|2, FB_STATS=1  front-end trace / one-line statistics on stderr
 //   FB_COSTMIN=1      benchmark probe: run the front end to its cutoff without stopping at
 //                     feasibility, print the cheapest cost reached, exit (no order printed)
@@ -887,6 +890,71 @@ static void costRepair(Sol& s, double deadline) {
     }
 }
 
+// Cost-only simulated annealing from the cheapest order: single inserts and exchanges at any
+// distance, legal for windows and precedence at every step. Kicks plus repair stay below cost
+// barriers of about 1 % of B; this crosses them (tight windows make slots scarce, and an order
+// then has to pay for an early slot before the agents that need it move in). Returns at the
+// first order within budget. Otherwise the best order of the walk's cold half is repaired, even if it
+// costs more than the cheapest one: it is a new basin, and repair often takes it below.
+static int g_csa = 1;    // FB_CSA=0: no cost annealing
+static double g_csaAt = 1, g_csaLen = 0.8, g_csaGap = 0.2;  // ILS seconds before the first stint, stint, ILS between
+static double g_csaHot = 0.4, g_csaCold = 0.004;  // temperatures, in units of (cost of all pairs) / N
+static void costAnneal(double deadline, double cutoff) {
+    double t0 = elapsed(), span = deadline - t0;
+    if (N < 3 || span < 0.02) return;
+    vector<int> p = cheapest.p, bp = p;
+    ll C = cheapest.C, bc = C, fix = 0;
+    for (int i = 0; i < N; ++i) fix += L0 * W[i] + PO[i] * O[i];
+    double unit = (double)max<ll>(1, C - fix) / N, T = unit * g_csaHot;
+    ull steps = 0; bool cold = false;
+    for (ull it = 0;; ++it) {
+        if ((it & 1023) == 0) {
+            WKC(WK_MOVE_SCAN, 110 * 1024 + 14 * steps); steps = 0;
+            double x = (elapsed() - t0) / span;
+            if (x >= 1) break;
+            if (x > 0.5 && !cold) { cold = true; bc = LLONG_MAX; }
+            T = unit * g_csaHot * pow(g_csaCold / g_csaHot, x);
+        }
+        ull z = rng();
+        int i = (int)(((z & 0xffffffffULL) * (ull)N) >> 32), op = (int)(z >> 32) & 3, md = (int)(z >> 34) & 3;
+        int d = 1 + (int)(((z >> 36) * (ull)(md == 0 ? N : md == 1 ? min(N, 40) : min(N, 10))) >> 28), j = i + d;
+        if (j >= N) continue;
+        int a = p[i], b = p[j], k;
+        ll so = 0, sw = 0, dC;
+        if (op <= 1) {           // exchange a and b, everyone between keeps their slot
+            if (j > hi[a] || i < lo[b] || des[a][b]) continue;
+            for (k = i + 1; k < j && !des[a][p[k]] && !des[p[k]][b]; ++k) { so += O[p[k]]; sw += W[p[k]]; }
+            steps += k - i;
+            if (k < j) continue;
+            dC = W[a] * so - O[a] * sw + O[b] * sw - W[b] * so + O[b] * W[a] - O[a] * W[b];
+        } else if (op == 2) {    // a moves right to slot j
+            if (j > hi[a]) continue;
+            for (k = i + 1; k <= j && !des[a][p[k]] && k - 1 >= lo[p[k]]; ++k) { so += O[p[k]]; sw += W[p[k]]; }
+            steps += k - i;
+            if (k <= j) continue;
+            dC = W[a] * so - O[a] * sw;
+        } else {                 // b moves left to slot i
+            if (i < lo[b]) continue;
+            for (k = j - 1; k >= i && !des[p[k]][b] && k + 1 <= hi[p[k]]; --k) { so += O[p[k]]; sw += W[p[k]]; }
+            steps += j - k;
+            if (k >= i) continue;
+            dC = O[b] * sw - W[b] * so;
+        }
+        if (dC > 0 && (double)(rng() >> 11) * 0x1p-53 >= exp(-(double)dC / T)) continue;
+        if (op <= 1) swap(p[i], p[j]);
+        else if (op == 2) rotate(p.begin() + i, p.begin() + i + 1, p.begin() + j + 1);
+        else rotate(p.begin() + i, p.begin() + j, p.begin() + j + 1);
+        C += dC;
+        if (C < bc) {
+            bc = C; bp = p;
+            if (C <= Bud) break;
+        }
+    }
+    if (g_trace) fprintf(stderr, "TRACE t=%.4f cost-anneal %.3fs best=%+.5f%%\n", elapsed(), elapsed() - t0, 100.0 * (bc - Bud) / Bud);
+    tryOrder(bp, "cost-anneal");
+    if (!best.has) { Sol s; s.load(bp); costRepair(s, cutoff); }
+}
+
 // Random legal kick (ignores cost) used by the cost ILS.
 static bool randomMove(Sol& s, int maxDist) {
     int L = 1 + (int)(rng() % 3);
@@ -1088,6 +1156,8 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     if (envFlag("FB_COSTMIN")) g_costmin = g_stats = 1;
     if (const char* e = getenv("FB_CG")) g_cgMode = atoi(e);
     if (const char* e = getenv("FB_VNS")) g_vns = atoi(e);
+    if (const char* e = getenv("FB_CSA")) g_csa = atoi(e);
+    if (const char* e = getenv("FB_CSAT")) sscanf(e, "%lf/%lf/%lf/%lf/%lf", &g_csaHot, &g_csaCold, &g_csaAt, &g_csaLen, &g_csaGap);
     if (const char* e = getenv("FB_CGFB")) g_cgFallback = atoi(e);
     if (const char* e = getenv("FB_RESTART")) g_restartRules = e;
     if (!instanceLoaded) loadInstance();
@@ -1181,7 +1251,15 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     // a new cheapest order. In the baseline loop (FB_VNS=0) 93-99 % of rounds on the stuck
     // ultratight instances returned to the incumbent (experiments/advanced-feasibility/REPORT.md).
     int vnsK = 2;
+    double tCsa = tIls0 + g_csaAt;  // next cost-annealing stint
     while (!best.has && elapsed() < cutoff && cheapest.has) {
+        if (g_csa && elapsed() >= tCsa) {
+            ll c0 = cheapest.C;
+            costAnneal(min(cutoff, elapsed() + g_csaLen), cutoff);
+            tCsa = elapsed() + g_csaGap;
+            if (cheapest.C < c0) vnsK = 2;
+            continue;
+        }
         Sol t; t.load(cheapest.p);
         int kicks = g_vns ? vnsK + (int)(rng() % 3) : 2 + (int)(rng() % (3 + ilsRound % 6));
         for (int q = 0; q < kicks; ++q) randomMove(t, 1 + (int)(rng() % max(1, N / 4)));
@@ -1515,8 +1593,8 @@ static inline int firstBitFrom(const ull* b, int a) {  // lowest set index >= a,
     }
 }
 
-enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_REV, OP_N };
-static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev"};
+enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_REV, OP_RCN, OP_N };
+static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev", "rcn"};
 // type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
 struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 
@@ -1678,6 +1756,29 @@ static void applyMove(State& s, const Mv& mv) {
 
 static vector<vector<int>> nbSucc; // top successors by static weight among legal arcs
 static vector<vector<int>> nbPred; // top predecessors by the same weight (incoming lists)
+static vector<char> nbOk;           // arc i -> j allowed by structure and windows
+// Lists of the K best arcs by S/H - 0.002 R / 1000 at quality scale H. Built at H = Hest; with
+// rcn on they are re-ranked at the current H every 2^20 arc proposals (the gain/risk trade-off
+// moves with H).
+static void rankLists(double H) {
+    nbSucc.assign(N, {}); nbPred.assign(N, {});
+    const int K = 10;
+    vector<pair<double,int>> v;
+    for (int i = 0; i < N; i++) {
+        v.clear();
+        for (int j = 0; j < N; j++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), j});
+        int k = min((int)v.size(), K);
+        partial_sort(v.begin(), v.begin() + k, v.end());
+        for (int q = 0; q < k; q++) nbSucc[i].push_back(v[q].second);
+    }
+    for (int j = 0; j < N; j++) {
+        v.clear();
+        for (int i = 0; i < N; i++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), i});
+        int k = min((int)v.size(), K);
+        partial_sort(v.begin(), v.begin() + k, v.end());
+        for (int q = 0; q < k; q++) nbPred[j].push_back(v[q].second);
+    }
+}
 static void buildNeighbours() {
     WKC(0, 8 * N * N);
     NW = (N + 63) / 64;
@@ -1693,38 +1794,14 @@ static void buildNeighbours() {
             if (!red) { rSucc[u].push_back(v); rPred[v].push_back(u); }
         }
     }
-    nbSucc.assign(N, {}); nbPred.assign(N, {});
-    const int K = 10;
-    for (int i = 0; i < N; i++) {
-        vector<pair<double,int>> v;
-        for (int j = 0; j < N; j++) if (j != i) {
-            if (anc[i][j]) continue;
-            if ((desc_[i] & anc[j]).any()) continue;
-            if (lo[j] > hi[i] + 1 || lo[i] + 1 > hi[j]) continue;
-            double w = Sm[i * N + j] / Hest - 0.002 * Rm[i * N + j] / 1000.0;
-            v.push_back({-w, j});
-        }
-        int k = min((int)v.size(), K);
-        partial_sort(v.begin(), v.begin() + k, v.end());
-        for (int q = 0; q < k; q++) nbSucc[i].push_back(v[q].second);
-    }
-    for (int j = 0; j < N; j++) {
-        vector<pair<double,int>> v;
-        for (int i = 0; i < N; i++) if (i != j) {
-            if (anc[i][j]) continue;
-            if ((desc_[i] & anc[j]).any()) continue;
-            if (lo[j] > hi[i] + 1 || lo[i] + 1 > hi[j]) continue;
-            double w = Sm[i * N + j] / Hest - 0.002 * Rm[i * N + j] / 1000.0;
-            v.push_back({-w, i});
-        }
-        int k = min((int)v.size(), K);
-        partial_sort(v.begin(), v.begin() + k, v.end());
-        for (int q = 0; q < k; q++) nbPred[j].push_back(v[q].second);
-    }
+    nbOk.assign((size_t)N * N, 0);   // i -> j can be adjacent: no path j ~> i or i ~> x ~> j, windows meet
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (j != i)
+        nbOk[i * N + j] = !anc[i][j] && !(desc_[i] & anc[j]).any() && lo[j] <= hi[i] + 1 && lo[i] + 1 <= hi[j];
+    rankLists(Hest);
 }
 
-static const double OPW0[OP_N] = {0.14, 0.27, 0.18, 0.20, 0.13, 0.08};
-static double opW[OP_N] = {0.14, 0.27, 0.18, 0.20, 0.13, 0.08};
+static double OPW0[OP_N] = {0.14, 0.27, 0.18, 0.20, 0.13, 0.08, 0};   // rcn: set by reconInit
+static double opW[OP_N] = {0.14, 0.27, 0.18, 0.20, 0.13, 0.08, 0};
 struct Stats { ll att[OP_N] = {}, leg[OP_N] = {}, acc[OP_N] = {}, imp[OP_N] = {}; };
 static Stats ST;
 // Operator weights follow each operator's recent rate of improving moves per attempt (SA and
@@ -1753,6 +1830,130 @@ static int pickOp() {
     for (int k = 0; k < OP_N; k++) { acc += opW[k]; if (r < acc) return k; }
     return OP_N - 1;
 }
+// ---------------------------------------------------------------- directed reconnection
+// OP_RCN makes y follow x for an arc (x, y) from the neighbour lists by an orientation-preserving
+// 3-opt move: two adjacent segments A M become M A. One cut is the arc, the second is fixed by it
+// and the third is the best legal, budget-feasible one among up to RCAP positions:
+//   x before y:  A = gap (x, y),  M = [y, k)     ->  x M A ...      (R1)
+//                A = [k, x],      M = gap (x, y) ->  M A y ...      (R2)
+//   y before x:  A = [y, k),      M = [k, x]     ->  ... x y ...    (R3)
+// The exchange changes the cost by O(M)W(A) - O(A)W(M) and replaces three arcs (absent
+// neighbours are sentinels with zero gain and risk). It is legal iff no reduced edge leads from A
+// to M, every member of A can shift right by |M| and every member of M left by |A|. In R1/R2
+// legality is monotone in k (the growing segment only gains members), so the scan stops at the
+// first violation; in R3 every k is marked by a difference array. Exchanges with a short segment
+// repeat ARC/BLK moves; exchanges of two long segments are proposed by no other operator.
+static const int RCAP = 32, RGAP = 128, R3CAP = 64;   // growing segment, fixed gap (R1/R2), R3 span
+static bool rcnOn = false; static unsigned nbTick = 0;
+struct Tri { int a, m, e; };                     // exchange [a, m) and [m, e)
+static vector<Tri> rcnBuf;
+static vector<int> rcnDiff;
+static void reconCands(const State& s, int px, int py, vector<Tri>& out) {
+    out.clear();
+    const int* o = s.ord.data();
+    WKC(14, 8);
+    if (py > px + 1) {
+        int ga = px + 1, gb = py, gl = gb - ga;
+        if (gl > RGAP) return;
+        int sl[2] = {-1, -1};   // common right / left slack of the gap (capped), scanned when needed
+        auto gapShift = [&](int side, int d) {   // can every gap member shift by d (side 0 right, 1 left)?
+            if (d <= MAXL) return !anyBit(&(side ? s.bL : s.bR)[(d - 1) * NW], ga, gb - 1);
+            if (sl[side] < 0) {
+                int m = RCAP; WKC(14, gl);
+                for (int p = ga; p < gb && m > MAXL; p++) { int z = o[p]; m = min(m, side ? p + 1 - lo0[z] : hi0[z] - 1 - p); }
+                sl[side] = m;
+            }
+            return d <= sl[side];
+        };
+        for (int k = py + 1; k <= N && k - py <= RCAP && gapShift(0, k - py); k++) {   // R1: M = [py, k) moves left by gl
+            int v = o[k - 1]; bool bad = k - gl < lo0[v];
+            for (int q : rPred[v]) { int r = s.pos[q]; bad |= r >= ga && r < gb; }
+            WKC(14, 2 + rPred[v].size());
+            if (bad) break;
+            out.push_back({ga, gb, k});
+        }
+        for (int k = px; k >= 0 && px + 1 - k <= RCAP && gapShift(1, px + 1 - k); k--) {   // R2: A = [k, px] moves right by gl
+            int u = o[k]; bool bad = k + gl + 1 > hi0[u];
+            for (int q : rSucc[u]) { int r = s.pos[q]; bad |= r >= ga && r < gb; }
+            WKC(14, 2 + rSucc[u].size());
+            if (bad) break;
+            out.push_back({k, ga, gb});
+        }
+    } else if (py < px && px + 1 - py <= R3CAP) {   // R3: A = [py, k), M = [k, px], k in (py, px]
+        // y stays in A and x in M for every k: their windows and direct neighbours inside the
+        // span bound k first (cheap exit when nothing is left)
+        int kl = max(py + 1, py + px + 2 - hi0[o[py]]), kh = min(px, px + py + 1 - lo0[o[px]]);
+        for (int q : rSucc[o[py]]) { int r = s.pos[q]; if (r <= px) kl = max(kl, r + 1); }
+        for (int q : rPred[o[px]]) { int r = s.pos[q]; if (r >= py) kh = min(kh, r); }
+        WKC(14, 4 + rSucc[o[py]].size() + rPred[o[px]].size());
+        if (kl > kh) return;
+        rcnDiff.assign(px - py + 3, 0);
+        auto forbid = [&](int l, int r) { l = max(l, kl); r = min(r, kh); if (l <= r) { rcnDiff[l - py]++; rcnDiff[r - py + 1]--; } };
+        for (int p = py; p <= px; p++) {
+            int u = o[p], lp = p;
+            for (int q : rPred[u]) { int r = s.pos[q]; if (r >= py) lp = min(lp, r); }
+            WKC(14, 3 + rPred[u].size());
+            forbid(lp + 1, p);                                  // a pred in A, u in M
+            forbid(p + 1, p + px + 1 - hi0[u]);                 // u in A shifts right by px + 1 - k
+            forbid(p + py + 2 - lo0[u], p);                     // u in M shifts left by k - py
+        }
+        int c = 0;
+        for (int k = py + 1; k <= kh; k++) { c += rcnDiff[k - py]; if (!c && k >= kl) out.push_back({py, k, px + 1}); }
+    }
+}
+static bool proposeRecon(const State& s, Mv& mv) {
+    int x, y;
+    // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
+    // better of two random agents in a tournament on their current arc (the weaker one is cut).
+    double H = max(1.0, (double)(Qsum + s.G));
+    if (urand() < 0.5) {
+        x = irand(N);
+        int x2 = irand(N);
+        auto w = [&](int u) { int p = s.pos[u]; return p + 1 < N ? Sm[u * N + s.ord[p + 1]] / H - 2e-6 * Rm[u * N + s.ord[p + 1]] : 0.0; };
+        if (w(x2) < w(x)) x = x2;
+        if (nbSucc[x].empty()) return false;
+        y = nbSucc[x][irand(nbSucc[x].size())];
+    } else {
+        y = irand(N);
+        int y2 = irand(N);
+        auto w = [&](int u) { int p = s.pos[u]; return p > 0 ? Sm[s.ord[p - 1] * N + u] / H - 2e-6 * Rm[s.ord[p - 1] * N + u] : 0.0; };
+        if (w(y2) < w(y)) y = y2;
+        if (nbPred[y].empty()) return false;
+        x = nbPred[y][irand(nbPred[y].size())];
+    }
+    int px = s.pos[x], py = s.pos[y];
+    if (py == px + 1) return false;
+    reconCands(s, px, py, rcnBuf);
+    const int* o = s.ord.data();
+    double best = -INFINITY;
+    WKC(14, 6 * rcnBuf.size());
+    for (const Tri& c : rcnBuf) {
+        int a = c.a, m = c.m, e = c.e;
+        ll OA = s.PO[m] - s.PO[a], WA = s.PW[m] - s.PW[a], OM = s.PO[e] - s.PO[m], WM = s.PW[e] - s.PW[m];
+        ll dC = OM * WA - OA * WM;
+        if (s.C + dC > B) continue;
+        int pa = a > 0 ? o[a - 1] : -1, nx = e < N ? o[e] : -1;
+        ll g = 0, r = 0;
+        pairAdd(pa, o[a], -1, g, r); pairAdd(o[m - 1], o[m], -1, g, r); pairAdd(o[e - 1], nx, -1, g, r);
+        pairAdd(pa, o[m], 1, g, r); pairAdd(o[e - 1], o[a], 1, g, r); pairAdd(o[m - 1], nx, 1, g, r);
+        double d = deltaLog(s.G, g, dC, r);   // the exact objective, zero-H guard included
+        if (d > best) { best = d; mv.type = 0; mv.a = m; mv.len = e - m; mv.t = a; mv.dC = dC; mv.dG = g; mv.dE = r; }
+    }
+    if (mv.type < 0) return false;   // no budget-feasible exchange with a finite or improving delta
+    WKC(WK_LEGAL, 1);
+    return true;
+}
+// Default share of the rcn operator. AN_NORECON=1 turns off rcn and the list re-ranking
+// (baseline behaviour); AN_RCNW=<w> overrides the share (test knob).
+static void reconInit() {
+    double w = 0.06;
+    if (const char* e = getenv("AN_RCNW")) w = atof(e);
+    if (envFlag("AN_NORECON")) w = 0;
+    if (w <= 0) return;
+    rcnOn = true;
+    for (int k = 0; k < OP_N; k++) OPW0[k] = k == OP_RCN ? w : OPW0[k] * (1 - w), opW[k] = OPW0[k];
+}
+
 // Distance 1..m on one side: 60 % local (<= 10), else uniform over the whole legal side.
 static inline int sideDist(int m) { return 1 + irand(urand() < 0.6 ? min(m, 10) : m); }
 // Target start for block [a, a+len) on a random side of its legal range (the other side if
@@ -1782,6 +1983,7 @@ static bool propose(const State& s, int op, Mv& mv) {
         return evalBlock(s, a, len, t, mv, true);
     }
     case OP_ARC: {
+        if (rcnOn && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
         int x, y;   // try to make y follow x directly; half from outgoing, half from incoming lists
         if (urand() < 0.5) {
             x = irand(N);
@@ -1819,6 +2021,7 @@ static bool propose(const State& s, int op, Mv& mv) {
         }
         return evalRev(s, a, len, t, mv, true);
     }
+    case OP_RCN: return proposeRecon(s, mv);
     case OP_SWP: {
         if (N < 3) return false;
         const int* o = s.ord.data();
@@ -1864,7 +2067,7 @@ static bool costRepair(State& s, double tEnd) {
     while (s.C > B) {
         if ((++it & 255) == 0 && elapsed() > tEnd) break;
         Mv mv; int op = pickOp();
-        if (op == OP_ARC) op = OP_INS;
+        if (op == OP_ARC || op == OP_RCN) op = OP_INS;
         if (propose(s, op, mv) && mv.dC < 0) { applyMove(s, mv); stall = 0; }
         else if (++stall > STALL) {
             if (s.C <= ref.C) ref = s; else s = ref;
@@ -2004,8 +2207,8 @@ static void selfTest(const vector<int>& start) {
             if (e.structOk) { if (badIll < 5) fprintf(stderr, "FALSE-ILLEGAL op=%s a=%d len=%d t=%d\n", OPNAME[op], mv.a, mv.len, mv.t); badIll++; }
         }
     }
-    fprintf(stderr, "selftest N=%d legal=%lld illegal=%lld delta_mismatch=%lld false_illegal=%lld [adj %lld ins %lld blk %lld arc %lld swp %lld rev %lld]\n",
-            N, nLegal, nIll, bad, badIll, byop[0], byop[1], byop[2], byop[3], byop[4], byop[5]);
+    fprintf(stderr, "selftest N=%d legal=%lld illegal=%lld delta_mismatch=%lld false_illegal=%lld [adj %lld ins %lld blk %lld arc %lld swp %lld rev %lld rcn %lld]\n",
+            N, nLegal, nIll, bad, badIll, byop[0], byop[1], byop[2], byop[3], byop[4], byop[5], byop[6]);
     // every evaluator on random (a, len, t) against the full evaluator, the legal-range claim of
     // leftLimit/rightLimit, and the incrementally maintained state against a fresh one
     ll nCmp = 0, nCmpLegal = 0, badCmp = 0, badRange = 0, badState = 0;
@@ -2038,6 +2241,43 @@ static void selfTest(const vector<int>& start) {
         }
     }
     fprintf(stderr, "selftest-fast N=%d checked=%lld (legal %lld) mismatch=%lld range_mismatch=%lld state_mismatch=%lld\n", N, nCmp, nCmpLegal, badCmp, badRange, badState);
+    // rcn: the candidate third cuts of reconCands against every exchange within the caps (full
+    // evaluator), then the chosen move's deltas, including endpoint cuts and adjacent segments
+    ll rTot = 0, rMiss = 0, rFalse = 0, rDelta = 0, rMoves = 0, B0 = B;
+    for (int it = 0; it < 20000 && N >= 3; it++) {
+        B = max(B0, s.C);   // the start order may be over budget; rcn only proposes C <= B
+        int x = irand(N), y = irand(N);
+        if (it % 4 == 0) { x = s.ord[irand(N)]; y = s.ord[min(N - 1, s.pos[x] + 2 + irand(4))]; }
+        if (it % 4 == 1) { y = s.ord[irand(N)]; x = s.ord[min(N - 1, s.pos[y] + irand(3 * RCAP))]; }
+        int px = s.pos[x], py = s.pos[y];
+        if (x == y || py == px + 1) continue;
+        vector<Tri> got, brute; reconCands(s, px, py, got);
+        auto legal = [&](int a, int m, int e) { vector<int> o2 = s.ord; rotate(o2.begin() + a, o2.begin() + m, o2.begin() + e); return evaluate(o2).structOk; };
+        if (py > px + 1 && py - px - 1 <= RGAP) {
+            for (int k = py + 1; k <= min(N, py + RCAP); k++) if (legal(px + 1, py, k)) brute.push_back({px + 1, py, k});
+            for (int k = px; k >= max(0, px + 1 - RCAP); k--) if (legal(k, px + 1, py)) brute.push_back({k, px + 1, py});
+        } else if (py < px && px + 1 - py <= R3CAP) {
+            for (int k = py + 1; k <= px; k++) if (legal(py, k, px + 1)) brute.push_back({py, k, px + 1});
+        }
+        auto key = [](const Tri& t) { return make_tuple(t.a, t.m, t.e); };
+        set<tuple<int,int,int>> G, Bt;
+        for (auto& t : got) G.insert(key(t));
+        for (auto& t : brute) Bt.insert(key(t));
+        rTot += Bt.size();
+        for (auto& t : Bt) if (!G.count(t)) rMiss++;
+        for (auto& t : G) if (!Bt.count(t)) { if (rFalse < 3) { vector<int> o2 = s.ord; rotate(o2.begin() + get<0>(t), o2.begin() + get<1>(t), o2.begin() + get<2>(t)); fprintf(stderr, "RCN-FALSE px=%d py=%d a=%d m=%d e=%d why=%s\n", px, py, get<0>(t), get<1>(t), get<2>(t), evaluate(o2).why); } rFalse++; }
+        Mv m;
+        if (propose(s, OP_RCN, m)) {
+            vector<int> o2 = s.ord; applyRaw(o2, m);
+            Eval e = evaluate(o2); rMoves++;
+            if (!e.structOk || e.cost != s.C + m.dC || e.G != s.G + m.dG || e.E != s.E + m.dE || e.cost > B) rDelta++;
+            else if (urand() < 0.3) applyMove(s, m);
+        }
+        if (propose(s, irand(OP_N), m)) applyMove(s, m);
+    }
+    B = B0;
+    { State f; f.init(s.ord); if (f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.C != s.C || f.G != s.G || f.E != s.E) badState++; }
+    fprintf(stderr, "selftest-rcn N=%d cands=%lld missing=%lld false_legal=%lld moves=%lld move_mismatch=%lld state_mismatch=%lld\n", N, rTot, rMiss, rFalse, rMoves, rDelta, badState);
 }
 
 // ---------------------------------------------------------------- main
@@ -2074,6 +2314,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
         Hest = max(1.0, (double)Qsum + sAvg * (N - 1));
     }
     buildNeighbours();
+    reconInit();
     if (envFlag("ANNEAL_SELFTEST")) selfTest(edf);
     vector<vector<int>> seeds; seeds.push_back(edf);
     for (auto& o : extraSeeds) seeds.push_back(o);
