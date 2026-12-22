@@ -29,6 +29,7 @@
 //   SB_NOIMPROVE=1    stop once the feasibility front end has a feasible order (test harness)
 //   MERGED_NOFB=1     skip the fb feasibility front end (ablation)
 //   ANNEAL_MODE=pd    perturb-and-descend instead of SA (ablation)
+//   AN_NORECON=1      no directed reconnection operator and no arc-list re-ranking (baseline)
 //   MERGED_DETERMINISTIC=1  measure every deadline in fitted work-seconds instead of wall time:
 //                     same input + seed -> same output; wall-clock safety stop at TL + 0.15 s
 //                     (MERGED_HARD_WALL=<s> overrides; MERGED_TIME_SCALE=<x> scales the work clock)
@@ -1679,8 +1680,9 @@ static void applyMove(State& s, const Mv& mv) {
 static vector<vector<int>> nbSucc; // top successors by static weight among legal arcs
 static vector<vector<int>> nbPred; // top predecessors by the same weight (incoming lists)
 static vector<char> nbOk;           // arc i -> j allowed by structure and windows
-// Lists of the K best arcs by S/H - 0.002 R / 1000 at quality scale H. Built once at H = Hest;
-// AN_DYNNB=1 re-ranks them periodically at the current H (the gain/risk trade-off moves with H).
+// Lists of the K best arcs by S/H - 0.002 R / 1000 at quality scale H. Built at H = Hest; with
+// rcn on they are re-ranked at the current H every 2^20 arc proposals (the gain/risk trade-off
+// moves with H).
 static void rankLists(double H) {
     nbSucc.assign(N, {}); nbPred.assign(N, {});
     const int K = 10;
@@ -1764,8 +1766,8 @@ static int pickOp() {
 // legality is monotone in k (the growing segment only gains members), so the scan stops at the
 // first violation; in R3 every k is marked by a difference array. Exchanges with a short segment
 // repeat ARC/BLK moves; exchanges of two long segments are proposed by no other operator.
-static int RCAP = 32, RGAP = 128, R3CAP = 64;
-static bool dynNB = false; static unsigned nbTick = 0; static double rcnX = 0; static bool rcnT = false;   // growing segment, fixed gap (R1/R2), R3 span
+static const int RCAP = 32, RGAP = 128, R3CAP = 64;   // growing segment, fixed gap (R1/R2), R3 span
+static bool rcnOn = false; static unsigned nbTick = 0;
 struct Tri { int a, m, e; };                     // exchange [a, m) and [m, e)
 static vector<Tri> rcnBuf;
 static vector<int> rcnDiff;
@@ -1824,26 +1826,21 @@ static void reconCands(const State& s, int px, int py, vector<Tri>& out) {
 }
 static bool proposeRecon(const State& s, Mv& mv) {
     int x, y;
-    if (rcnX > 0 && urand() < rcnX) {   // exploration: any y within the caps of a random x
-        x = irand(N); int px = s.pos[x], d = irand(RGAP + R3CAP) - R3CAP + 1;
-        if (px + d < 0 || px + d >= N) return false;
-        y = s.ord[px + d];
-    } else if (urand() < 0.5) {
+    // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
+    // better of two random agents in a tournament on their current arc (the weaker one is cut).
+    double H = max(1.0, (double)(Qsum + s.G));
+    if (urand() < 0.5) {
         x = irand(N);
-        if (rcnT) {   // tournament: the endpoint whose current outgoing arc is weaker
-            int x2 = irand(N); double H = max(1.0, (double)(Qsum + s.G));
-            auto w = [&](int u) { int p = s.pos[u]; return p + 1 < N ? Sm[u * N + s.ord[p + 1]] / H - 2e-6 * Rm[u * N + s.ord[p + 1]] : 0.0; };
-            if (w(x2) < w(x)) x = x2;
-        }
+        int x2 = irand(N);
+        auto w = [&](int u) { int p = s.pos[u]; return p + 1 < N ? Sm[u * N + s.ord[p + 1]] / H - 2e-6 * Rm[u * N + s.ord[p + 1]] : 0.0; };
+        if (w(x2) < w(x)) x = x2;
         if (nbSucc[x].empty()) return false;
         y = nbSucc[x][irand(nbSucc[x].size())];
     } else {
         y = irand(N);
-        if (rcnT) {   // the endpoint whose current incoming arc is weaker
-            int y2 = irand(N); double H = max(1.0, (double)(Qsum + s.G));
-            auto w = [&](int u) { int p = s.pos[u]; return p > 0 ? Sm[s.ord[p - 1] * N + u] / H - 2e-6 * Rm[s.ord[p - 1] * N + u] : 0.0; };
-            if (w(y2) < w(y)) y = y2;
-        }
+        int y2 = irand(N);
+        auto w = [&](int u) { int p = s.pos[u]; return p > 0 ? Sm[s.ord[p - 1] * N + u] / H - 2e-6 * Rm[s.ord[p - 1] * N + u] : 0.0; };
+        if (w(y2) < w(y)) y = y2;
         if (nbPred[y].empty()) return false;
         x = nbPred[y][irand(nbPred[y].size())];
     }
@@ -1869,18 +1866,14 @@ static bool proposeRecon(const State& s, Mv& mv) {
     WKC(WK_LEGAL, 1);
     return true;
 }
-// Default share of the rcn operator (AN_NORECON=1: off; AN_RCNW=<w> overrides, test knob)
+// Default share of the rcn operator. AN_NORECON=1 turns off rcn and the list re-ranking
+// (baseline behaviour); AN_RCNW=<w> overrides the share (test knob).
 static void reconInit() {
     double w = 0.06;
     if (const char* e = getenv("AN_RCNW")) w = atof(e);
     if (envFlag("AN_NORECON")) w = 0;
-    if (const char* e = getenv("AN_RCAP")) RCAP = atoi(e);
-    if (const char* e = getenv("AN_RGAP")) RGAP = atoi(e);
-    if (const char* e = getenv("AN_R3CAP")) R3CAP = atoi(e);
-    dynNB = envFlag("AN_DYNNB");
-    if (const char* e = getenv("AN_RCNX")) rcnX = atof(e);
-    rcnT = envFlag("AN_RCNT");
     if (w <= 0) return;
+    rcnOn = true;
     for (int k = 0; k < OP_N; k++) OPW0[k] = k == OP_RCN ? w : OPW0[k] * (1 - w), opW[k] = OPW0[k];
 }
 
@@ -1913,7 +1906,7 @@ static bool propose(const State& s, int op, Mv& mv) {
         return evalBlock(s, a, len, t, mv, true);
     }
     case OP_ARC: {
-        if (dynNB && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
+        if (rcnOn && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
         int x, y;   // try to make y follow x directly; half from outgoing, half from incoming lists
         if (urand() < 0.5) {
             x = irand(N);
