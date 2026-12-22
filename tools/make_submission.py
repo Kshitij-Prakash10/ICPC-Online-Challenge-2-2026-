@@ -85,6 +85,27 @@ def strip_knobs(s):
     return s
 
 
+def strip_clock(s):
+    """Remove the deterministic work clock, a test mode that the judge never uses: its counters, tables
+    and WKC charges. --keep-clock keeps it, for comparing the compact file with the source."""
+    def cut(s, a, b, new=''):
+        if s.count(a) != 1: sys.exit(f'work clock block not found exactly once: {a}')
+        i = s.index(a); return s[:i] + new + s[s.index(b, i):]
+    s = cut(s, 'enum { WK_BUILD', 'static inline double clockSince(')
+    s = cut(s, '    double real = chrono::duration', '}\n', '    return chrono::duration<double>(chrono::steady_clock::now() - t0).count();\n')
+    s = cut(s, '    if (envFlag("MERGED_DETERMINISTIC")) g_det = true;', '    WKC(17,')
+    s = re.sub(r'for \(int c = 0; c < WK_NCAT; \+\+c\) g_w[^\n]*\n', '\n', s)
+    while True:
+        m = re.search(r'\bWKC\(', s)
+        if not m: break
+        k = m.end(); depth = 1
+        while depth: depth += (s[k] == '(') - (s[k] == ')'); k += 1
+        assert s[k] == ';' and not re.search(r'(\)|else)\s*$', s[:m.start()]), s[m.start() - 40:k + 5]
+        s = s[:m.start()] + s[k + 1:]
+    assert not re.search(r'WK_|g_det|g_cnt|g_hardWall|workSeconds', re.sub(r'//[^\n]*', '', s))
+    return s
+
+
 def ident(c):
     return c.isalnum() or c == '_'
 
@@ -137,10 +158,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--src', default='solver-merged/main.cpp')
     ap.add_argument('--out', default='submission.cpp')
+    ap.add_argument('--keep-clock', action='store_true')
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as d:
         notest = os.path.join(d, 'notest.cpp')
-        open(notest, 'w').write(strip_knobs(strip_tests(open(a.src).read())))
+        src = strip_knobs(strip_tests(open(a.src).read()))
+        open(notest, 'w').write(src if a.keep_clock else strip_clock(src))
         nocomment = subprocess.run(['g++', '-fpreprocessed', '-dD', '-E', '-P', notest],
                                    capture_output=True, text=True, check=True).stdout
         compact = squeeze(nocomment)

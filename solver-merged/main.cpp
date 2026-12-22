@@ -2077,24 +2077,29 @@ INL bool bestExchange(const State& s, int px, int py, Mv& mv, const Filt& f, boo
     WKC(14, 8 * nc);
     return mv.type >= 0;   // else no budget-feasible exchange with a finite or improving delta
 }
+static int wSel = 0, xFall = 0;   // AN_WSEL (1: reduced cost, 2: third candidate), AN_XFALL
 INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
-    const unsigned* A = s.ab + PAD;
+    const unsigned* A = s.ab + PAD; const short* o = s.ob + PAD;
     // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
     // better of two random agents in a tournament on their current arc (the weaker one is cut).
-    double rw = 2e-6 * max(1.0, (double)(Qsum + s.G));
+    const double H = max(1.0, (double)(Qsum + s.G)), rw = 2e-6 * H, hd = wSel & 1 ? H : 0;
     int out = side1(r), x = pick22(r, N), y = irand(N);
-    auto w = [&](int u) { unsigned v = A[s.pos[u] + out] & SRB; return (int)(v >> 13) - rw * (int)(v & 8191); };
+    auto w = [&](int u) { int k = s.pos[u] + out; unsigned v = A[k] & SRB; return (int)(v >> 13) - rw * (int)(v & 8191) + hd * (dualU[o[k - 1]] + dualV[o[k]]); };
     if (w(y) < w(x)) x = y;
+    if ((wSel & 2) && pct10(r) < 640) { y = irand(N); if (w(y) < w(x)) x = y; }
     const Nb& nb = nbL[out][x];
     if (!nb.n) return false;
     y = nb.v[pickNb(r, nb.n)];
     if (!out) swap(x, y);
+    if (xFall) return (urand() < crossShare && bestExchange(s, s.pos[x], s.pos[y], mv, f, true)) || bestExchange(s, s.pos[x], s.pos[y], mv, f, false);
     return bestExchange(s, s.pos[x], s.pos[y], mv, f, pct10(r) < crossShare * 1024);
 }
 // Default share of the rcn operator. AN_NORECON=1 turns off rcn and the list re-ranking
 // (baseline behaviour); AN_RCNW=<w> overrides the share (test knob).
 static void reconInit() {
     if (const char* e = getenv("AN_CROSS")) crossShare = atof(e);
+    if (const char* e = getenv("AN_WSEL")) wSel = atoi(e);
+    if (const char* e = getenv("AN_XFALL")) xFall = atoi(e);
     double w = 0.06;
     if (const char* e = getenv("AN_RCNW")) w = atof(e);
     if (envFlag("AN_NORECON")) w = 0;
