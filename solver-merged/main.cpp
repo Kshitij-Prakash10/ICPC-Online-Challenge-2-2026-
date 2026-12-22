@@ -1659,6 +1659,14 @@ enum { OP_ADJ, OP_INS, OP_BLK, OP_ARC, OP_SWP, OP_REV, OP_RCN, OP_N };
 static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev", "rcn"};
 // type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
 struct Mv { int type; int a, len, t; ll dC, dG, dE; };
+// Early rejection: the annealer draws its acceptance threshold before the proposal. Since
+// log(1 + x) <= x, a move with dG iH - cC dC - 2e-6 dE <= thr or dC > slack is rejected whether it is
+// legal or not, so proposals may drop it before the more expensive legality tests. The default passes
+// every move.
+struct Filt {
+    double thr = -INFINITY, iH = 0, cC = 0; ll slack = LLONG_MAX; bool pure = false;   // pure: cC = 1/B
+    bool ok(const Mv& m) const { return !((m.dC > slack) | ((double)m.dG * iH - cC * (double)m.dC - 2e-6 * (double)m.dE <= thr)); }
+};
 
 // ---- fast versions: O(len * deg) legality, O(1) cost delta from prefix sums
 // room: by how many positions block [a, a+len) can move to one side (left 1/0) as it is. The limits
@@ -1694,21 +1702,18 @@ static inline bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool
     mv.type = 0; mv.a = a; mv.len = len; mv.t = t;
     if (!trusted && (t == a || t < 0 || t + len > N || a < 0 || a + len > N || len < 1 || abs(t - a) > room<false>(s, a, len, t < a))) return false;
     blockDelta(s, a, len, t, false, mv);
-    WKC(WK_LEGAL, 1);
     return true;
 }
 // known: 1 = the caller already checked that x can go to j, 2 = that y can go to i
-static inline __attribute__((always_inline)) bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0) {
+static inline __attribute__((always_inline)) bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0, const Filt& f = Filt()) {
     mv.type = 1; mv.a = i; mv.t = j; mv.len = 1;
     if (j < i + 2 || i < 0 || j >= N) return false;
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
     int x = o[i], y = o[j], c = known == 2;
-    if (room<true>(s, c ? i : j, 1, !c) < j - i || (!known && room<true>(s, i, 1, 0) < j - i)) return false;
     ll sO = PO[j] - PO[i + 1], sW = PW[j] - PW[i + 1], Ox = PO[i + 1] - PO[i], Wx = PW[i + 1] - PW[i], Oy = PO[j + 1] - PO[j], Wy = PW[j + 1] - PW[j];
     mv.dC = sO * (Wx - Wy) + (Oy - Ox) * sW + Oy * Wx - Ox * Wy;
     setGE(mv, srq(o[i - 1], y) + srq(y, o[i + 1]) + srq(o[j - 1], x) + srq(x, o[j + 1]), (ull)(A[i] & SRB) + (A[i + 1] & SRB) + (A[j] & SRB) + (A[j + 1] & SRB));
-    WKC(WK_LEGAL, 1);
-    return true;
+    return f.ok(mv) && room<true>(s, c ? i : j, 1, !c) >= j - i && (known || room<true>(s, i, 1, 0) >= j - i);
 }
 // t is a or within the unreversed block's room (the exterior constraints do not depend on the order
 // inside the block), so only the members' windows and the inner order are checked
@@ -1733,7 +1738,6 @@ static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv) {
         setGE(mv, srq(o[a - 1], o[b - 1]) + srq(o[a], o[b]), (ull)(A[a] & SRB) + (A[b] & SRB));
     }
     mv.dC += dInt; mv.dG += (ll)(P >> 13) - (ll)(M >> 13); mv.dE += (ll)(P & 8191) - (ll)(M & 8191);
-    WKC(WK_LEGAL, 1);
     return true;
 }
 static void applyRaw(vector<int>& ord, const Mv& mv) {
@@ -1880,15 +1884,14 @@ static inline int pickOp(ull r) {
 // neighbours are sentinels with zero gain and risk). It is legal iff no reduced edge leads from A
 // to M, every member of A can shift right by |M| and every member of M left by |A|. In R1/R2
 // legality is monotone in k (the growing segment only gains members), so the scan stops at the
-// first violation; in R3 every k is marked by a difference array. Exchanges with a short segment
+// first violation; in R3 two sweeps over the span mark the legal k in a bit mask. Exchanges with a short segment
 // repeat ARC/BLK moves; exchanges of two long segments are proposed by no other operator.
 static const int RCAP = 32, RGAP = 128, R3CAP = 64;   // growing segment, fixed gap (R1/R2), R3 span
 static bool rcnOn = false; static unsigned nbTick = 0;
 struct Tri { int a, m, e; };                     // exchange [a, m) and [m, e)
-static signed char rcnDiff[2 * RCAP + 80];
 template <class F> static inline void reconCands(const State& s, int px, int py, F out) {   // out(a, m, e) for every candidate
     const short *o = s.ob + PAD, *wl = s.w[1] + PAD, *wr = s.w[0] + PAD;
-    WKC(14, 8);
+    WKC(14, 16);
     if (py > px + 1) {
         int ga = px + 1, gb = py, gl = gb - ga;
         if (gl > RGAP) return;
@@ -1896,8 +1899,8 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
         auto gapShift = [&](int side, int d) {   // can every gap member shift by d (side 0 right, 1 left)?
             if (d <= MAXL) return side ? s.below(MAXL + d - 1, 512 - ga) <= 512 - gb : s.below(d - 1, gb) <= ga;
             if (sl[side] < 0) {
-                int m = RCAP; WKC(14, gl);
-                for (int p = ga; p < gb && m > MAXL; p++) m = min(m, side ? p - wl[p] : wr[p] - p);
+                int m = min(RCAP, side ? ga : N - gb);
+                if (hasWin) for (int p = ga; p < gb && m > MAXL; p++) m = min(m, side ? p - wl[p] : wr[p] - p);
                 sl[side] = m;
             }
             return d <= sl[side];
@@ -1905,14 +1908,12 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
         for (int k = py + 1; k <= N && k - py <= RCAP && gapShift(0, k - py); k++) {   // R1: M = [py, k) moves left by gl
             bool bad = k - 1 - gl < wl[k - 1]; Adj l = rPred(o[k - 1]);
             for (int q : l) bad |= (unsigned)(s.pos[q] - ga) < (unsigned)gl;
-            WKC(14, 2 + l.size());
             if (bad) break;
             out(ga, gb, k);
         }
         for (int k = px; k >= 0 && px + 1 - k <= RCAP && gapShift(1, px + 1 - k); k--) {   // R2: A = [k, px] moves right by gl
             bool bad = k + gl > wr[k]; Adj l = rSucc(o[k]);
             for (int q : l) bad |= (unsigned)(s.pos[q] - ga) < (unsigned)gl;
-            WKC(14, 2 + l.size());
             if (bad) break;
             out(k, ga, gb);
         }
@@ -1924,23 +1925,25 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
         for (int q : rPred(o[px])) { int r = s.pos[q]; if (r >= py) kh = min(kh, r); }
         WKC(14, 4 + rSucc(o[py]).size() + rPred(o[px]).size());
         if (kl > kh) return;
-        memset(rcnDiff, 0, px - py + 3);
-        auto forbid = [&](int l, int r) { l = max(l, kl); r = min(r, kh); if (l <= r) { rcnDiff[l - py]++; rcnDiff[r - py + 1]--; } };
-        for (int p = py; p <= px; p++) {
-            int lp = p; const short *q = rAdj + agL[o[p]].b[0], *e = rAdj + agL[o[p]].b[1];
-            WKC(14, 3 + e - q);
-            for (; q < e; q += 2) { int x = s.pos[q[0]], y = s.pos[q[1]]; x = x < py ? p : x; y = y < py ? p : y; lp = min(lp, min(x, y)); }
-            if (!((lp < p) | (wl[p] > py) | (wr[p] < px))) continue;
-            // k in [p + 1, p + px - wr[p]]: the agent at p, in A, cannot shift right by px + 1 - k;
-            // k in [p + py + 1 - wl[p], p] or [lp + 1, p]: in M it cannot shift left, or a pred is in A
-            forbid(min(lp, p + py - wl[p]) + 1, p);
-            forbid(p + 1, p + px - wr[p]);
+        // k <= m for every p in M: an agent at p cannot shift left by k - py, or a pred in the span must be in M
+        ull ok = 0; int m = kh;
+        for (int p = px; p >= kl; p--) {
+            const short *q = rAdj + agL[o[p]].b[0], *e = rAdj + agL[o[p]].b[1];
+            for (; q < e; q += 2) { int x = s.pos[q[0]], y = s.pos[q[1]]; x = x < py ? m : x; y = y < py ? m : y; m = min(m, min(x, y)); }
+            m = min(m, p + py - wl[p]);
+            if (m < kl) break;
+            ok |= (ull)(m >= p) << (p - py);
         }
-        int c = 0;
-        for (int k = py + 1; k <= kh; k++) { c += rcnDiff[k - py]; if (!c && k >= kl) out(py, k, px + 1); }
+        WKC(14, 2 * (px - py));
+        if (!ok) return;
+        if (hasWin) for (int p = py, h = 0; p < kh; p++) {   // k >= h: an agent at p, in A, cannot shift right by px + 1 - k
+            h = max(h, p + px + 1 - wr[p]);
+            ok &= ~((ull)(h > p + 1) << (p + 1 - py));
+        }
+        for (; ok; ok &= ok - 1) out(py, py + __builtin_ctzll(ok), px + 1);
     }
 }
-static inline bool proposeRecon(const State& s, Mv& mv, ull r) {
+static inline bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
     // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
     // better of two random agents in a tournament on their current arc (the weaker one is cut).
@@ -1954,21 +1957,24 @@ static inline bool proposeRecon(const State& s, Mv& mv, ull r) {
     if (!out) swap(x, y);
     int px = s.pos[x], py = s.pos[y];
     if (py == px + 1) return false;
-    double best = -INFINITY, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B; ll slack = B - s.C; int nc = 0;
-    reconCands(s, px, py, [&](int a, int m, int e) {
+    // The best candidate so far lies in [lo, up] (x - x^2 <= log(1 + x) <= x for x > -0.5), so the exact
+    // objective is only needed when a new one falls between the bounds.
+    double lo = f.pure ? f.thr : -INFINITY, up = lo, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B; ll slack = B - s.C; int nc = 0;
+    reconCands(s, px, py, [&](int a, int m, int e) __attribute__((always_inline)) {
         nc++;
-        ll dC = (ll)(PO[e] - PO[m]) * (PW[m] - PW[a]) - (ll)(PO[m] - PO[a]) * (PW[e] - PW[m]);
-        if (dC > slack) return;
-        Mv c; setGE(c, srq(o[a - 1], o[m]) + srq(o[e - 1], o[a]) + srq(o[m - 1], o[e]), (ull)(A[a] & SRB) + (A[m] & SRB) + (A[e] & SRB));
-        // log(1 + x) <= x: a candidate below the best by this bound cannot win
-        if ((double)c.dG * iH - (double)dC * iB - 2e-6 * (double)c.dE < best - 1e-12) return;
-        double d = deltaLog(s.G, c.dG, dC, c.dE);   // the exact objective, zero-H guard included
-        if (d > best) { best = d; mv.type = 0; mv.a = m; mv.len = e - m; mv.t = a; mv.dC = dC; mv.dG = c.dG; mv.dE = c.dE; }
+        Mv c{0, m, e - m, a, (ll)(PO[e] - PO[m]) * (PW[m] - PW[a]) - (ll)(PO[m] - PO[a]) * (PW[e] - PW[m]), 0, 0};
+        setGE(c, srq(o[a - 1], o[m]) + srq(o[e - 1], o[a]) + srq(o[m - 1], o[e]), (ull)(A[a] & SRB) + (A[m] & SRB) + (A[e] & SRB));
+        double x = (double)c.dG * iH, u = x - (double)c.dC * iB - 2e-6 * (double)c.dE, l = x > -0.5 ? u - x * x : -INFINITY;
+        if ((c.dC > slack) | (u <= lo)) return;
+        if (l <= up) {
+            l = u = deltaLog(s.G, c.dG, c.dC, c.dE);
+            if (mv.type == 0) up = deltaLog(s.G, mv.dG, mv.dC, mv.dE);
+            if (l <= up) return;
+        }
+        lo = l; up = u; mv = c;
     });
-    WKC(14, 6 * nc);
-    if (mv.type < 0) return false;   // no budget-feasible exchange with a finite or improving delta
-    WKC(WK_LEGAL, 1);
-    return true;
+    WKC(14, 8 * nc);
+    return mv.type == 0;   // else no budget-feasible exchange with a finite or improving delta
 }
 // Default share of the rcn operator. AN_NORECON=1 turns off rcn and the list re-ranking
 // (baseline behaviour); AN_RCNW=<w> overrides the share (test knob).
@@ -1993,8 +1999,8 @@ static inline __attribute__((always_inline)) int pickTarget(const State& s, int 
 // Propose a move; returns true if structurally legal (deltas filled). Block moves draw their
 // target from the block's legal range, so they are legal by construction unless the block
 // cannot move at all.
-static inline __attribute__((always_inline)) bool propose(const State& s, int op, Mv& mv, ull r, ull q) {
-    WKC(16, 6); WKC(WK_MOVE_SCAN, 8 * NW);   // second charge: work-clock share of the range scans
+static inline __attribute__((always_inline)) bool propose(const State& s, int op, Mv& mv, ull r, ull q, const Filt& f = Filt()) {
+    WKC(16, 9); WKC(WK_MOVE_SCAN, 8 * NW);   // second charge: work-clock share of the range scans
     mv.type = -1;
     if (N < 2) return false;
     switch (op) {
@@ -2002,19 +2008,19 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
         int a = pick22(r, N - 1);
         mv = {0, a, 1, a + 1, 0, 0, 0};
         if ((int)(s.ab[PAD + a + 1] | (unsigned)(s.w[0][PAD + a] - a - 1) | (unsigned)(a - s.w[1][PAD + a + 1])) < 0) return false;
-        return evalBlock(s, a, 1, a + 1, mv, true);
+        return evalBlock(s, a, 1, a + 1, mv, true) && f.ok(mv);
     }
     case OP_INS: {
         int a = pick22(r, N), t = pickTarget(s, a, 1, r);
         if (t < 0) return false;
-        return evalBlock(s, a, 1, t, mv, true);
+        return evalBlock(s, a, 1, t, mv, true) && f.ok(mv);
     }
     case OP_BLK: {
         int len = 2 + len3(q);
         if (len >= N) return false;
         int a = pick22(r, N - len + 1), t = pickTarget(s, a, len, r);
         if (t < 0) return false;
-        return evalBlock(s, a, len, t, mv, true);
+        return evalBlock(s, a, len, t, mv, true) && f.ok(mv);
     }
     case OP_ARC: {
         if (rcnOn && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
@@ -2030,7 +2036,13 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
         int len = 1 + (len3(q) & -(pct10(r) < 410)), i = q >> 63, L[2], A[2], T[2];
         L[0] = min(len, R ? N - py : px - py); A[0] = py; T[0] = px + 1 - (L[0] & ~R);
         L[1] = min(len, R ? px + 1 : px - py); A[1] = px - L[1] + 1; T[1] = py - (L[1] & R);
-        return evalBlock(s, A[i], L[i], T[i], mv) || evalBlock(s, A[!i], L[!i], T[!i], mv);
+        Mv m2;
+        evalBlock(s, A[i], L[i], T[i], mv, true); evalBlock(s, A[!i], L[!i], T[!i], m2, true);
+        bool g = f.ok(mv), g2 = f.ok(m2);
+        if (!(g | g2)) return false;
+        if (room<false>(s, mv.a, mv.len, mv.t < mv.a) >= abs(mv.t - mv.a)) return g;
+        mv = m2;
+        return g2 && room<false>(s, mv.a, mv.len, mv.t < mv.a) >= abs(mv.t - mv.a);
     }
     case OP_REV: {
         int len = 2 + len3(q);
@@ -2040,16 +2052,16 @@ static inline __attribute__((always_inline)) bool propose(const State& s, int op
             t = pickTarget(s, a, len, r);
             if (t < 0) t = a;
         }
-        return evalRev(s, a, len, t, mv);
+        return evalRev(s, a, len, t, mv) && f.ok(mv);
     }
-    case OP_RCN: return proposeRecon(s, mv, r);
+    case OP_RCN: return proposeRecon(s, mv, r, f);
     case OP_SWP: {
         if (N < 3) return false;
         // an agent and one that it can pass, at distance >= 2
         int left = !side1(r), a = pick22(r, N - 2) + 2 * left, m = room<true>(s, a, 1, left) - 1;
         if (m <= 0) return false;
         m = 1 + sideDist(r, m, 12);
-        return evalSwap(s, a - (m & -left), a + (m & (left - 1)), mv, 1 + left);
+        return evalSwap(s, a - (m & -left), a + (m & (left - 1)), mv, 1 + left, f);
     }
     }
     return false;
@@ -2180,12 +2192,12 @@ static void runSA(State cur, double tEnd, double t1frac) {
         }
         ull r = rng(), q = rng(); int op = pickOp(r); Mv mv; ST.att[op]++;
         double thr = -T * expVar(q);
-        if (!propose(cur, op, mv, r, q)) continue;
+        if (!propose(cur, op, mv, r, q, {thr, iH, iB + lam, B - cur.C, lam == 0})) continue;
+        ST.leg[op]++;
         // da = log1p(x) + y is compared with the threshold through x - x^2 <= log1p(x) <= x (x > -0.5);
         // the exact value is only needed between the bounds
-        double x = (double)mv.dG * iH, y = -(iB + lam) * (double)mv.dC - 2e-6 * (double)mv.dE, up = x + y;
-        bool fea = movFeasible(cur, mv); ST.leg[op] += fea;
-        if (!fea | (up <= thr)) continue;
+        double x = (double)mv.dG * iH, up = x - (iB + lam) * (double)mv.dC - 2e-6 * (double)mv.dE;
+        if (up <= thr) continue;
         if (!(x > -0.5 && up - x * x > thr) && !(deltaLog(cur.G, mv.dG, mv.dC, mv.dE) - lam * (double)mv.dC > thr)) continue;
         up += lam * (double)mv.dC;
         bool imp = up > 0 && ((x > -0.5 && up - x * x > 0) || deltaLog(cur.G, mv.dG, mv.dC, mv.dE) > 0);
