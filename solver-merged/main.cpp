@@ -1441,6 +1441,8 @@ static inline int irand(int n) { return (int)(((rng() >> 32) * (ull)n) >> 32); }
 //   q: percentage 10 bits | length 10 | fraction of the exponential variate 24 | its exponent 20
 static inline int pick22(ull r, int n) { return (int)((r & 4194303) * n >> 22); }
 static inline int pick21(ull r, int n) { return (int)((r >> 22 & 2097151) * n >> 21); }
+static int skew = 1;     // list entries: the better of two draws (AN_OLDLIST=1: uniform)
+static inline int pickNb(ull r, int n) { return skew ? min((int)((r >> 22 & 1023) * n >> 10), (int)((r >> 32 & 2047) * n >> 11)) : pick21(r, n); }
 static inline int side1(ull r) { return r >> 53 & 1; }
 static inline int pct10(ull r) { return r >> 43 & 1023; }
 static inline int len3(ull q) { return (int)((q >> 44 & 1023) * 3 >> 10); }
@@ -1793,11 +1795,69 @@ static void nbAdd(int side, int u, int v, double key) {   // keep the 10 smalles
     for (; n && key < k[n - 1]; n--) k[n] = k[n - 1], l.v[n] = l.v[n - 1];
     k[n] = key; l.v[n] = (short)v;
 }
-static void rankLists(double H) {
+// Duals of the assignment relaxation (each agent has one successor and one predecessor, node N is
+// the open end) of the arc weights at H: the reduced cost of i -> j is the loss from forcing it.
+static vector<double> dualU, dualV;
+static vector<int> apSucc;      // successor of each agent in the optimal assignment (N = end)
+static double arcCost(int i, int j, double H) { return i == N || j == N ? 0.0 : nbOk[i * N + j] ? -(Sm[i * N + j] / H - 2e-6 * Rm[i * N + j]) : 4.0; }
+static double saEnd = 1e18, apMax = 0;   // end of the walk; longest assignment solve so far
+static void assignDuals(double H) {
+    double tb = elapsed();
+    if (dualU.empty()) dualU.assign(N + 1, 0), dualV = dualU;
+    if (tb + 3 * apMax > saEnd) return;   // keep the old duals near the end
+    ll steps = 0;
+    int n = N + 1; const double INF = 1e18;
+    vector<double> C((size_t)n * n);
+    for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) C[i * n + j] = i == j ? 4.0 : arcCost(i, j, H);
+    vector<double> u(n + 1), v(n + 1), mn(n + 1); vector<int> p(n + 1), way(n + 1); vector<char> used(n + 1);
+    for (int i = 1; i <= n; i++) {
+        if (elapsed() > min(tb + 0.12, saEnd)) { apMax = 1e9; WKC(0, 2 * steps * n); return; }   // too slow here: go on without
+        p[0] = i; int j0 = 0;
+        fill(mn.begin(), mn.end(), INF); fill(used.begin(), used.end(), 0);
+        do {
+            steps++; used[j0] = 1; int i0 = p[j0], j1 = 0; double d = INF, ui = u[i0]; const double* c = &C[(size_t)(i0 - 1) * n] - 1;
+            for (int j = 1; j <= n; j++) if (!used[j]) {
+                double cur = c[j] - ui - v[j];
+                if (cur < mn[j]) mn[j] = cur, way[j] = j0;
+                if (mn[j] < d) d = mn[j], j1 = j;
+            }
+            for (int j = 0; j <= n; j++) if (used[j]) u[p[j]] += d, v[j] -= d; else mn[j] -= d;
+            j0 = j1;
+        } while (p[j0]);
+        do { int j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+    }
+    WKC(0, 2 * steps * n);
+    apMax = max(apMax, elapsed() - tb);
+    dualU.assign(u.begin() + 1, u.end()); dualV.assign(v.begin() + 1, v.end());
+    apSucc.assign(n, 0); for (int j = 1; j <= n; j++) apSucc[p[j] - 1] = j - 1;
+}
+static int rcMode = 1;  // AN_OLDLIST=1: raw arc values, uniform picks, period 2^20
+static double cdW = 0.3; static unsigned rkP = 17; static int rkN = 0;   // AN_CD, AN_RKP: weight of the join cost, log2 period
+static vector<float> joinC;     // (cost rise of the cheaper way to bring i directly before j)/B in the current order
+static void joinCosts(const State& s) {
+    const int *PO = s.po + PAD, *PW = s.pw + PAD;
+    joinC.assign((size_t)N * N, 0);
+    for (int x = 0; x < N; x++) for (int y = 0; y < N; y++) if (nbOk[x * N + y]) {
+        int px = s.pos[x], py = s.pos[y]; double a, b;
+        if (px < py) {          // x right over the gap, or y left over it
+            double o = (double)(PO[py] - PO[px + 1]), w = (double)(PW[py] - PW[px + 1]);
+            a = o * W[x] - w * O[x]; b = w * O[y] - o * W[y];
+        } else {                // x left past y and the gap, or y right past the gap and x
+            double o = (double)(PO[px] - PO[py]), w = (double)(PW[px] - PW[py]);
+            a = w * O[x] - o * W[x];
+            o = (double)(PO[px + 1] - PO[py + 1]); w = (double)(PW[px + 1] - PW[py + 1]);
+            b = o * W[y] - w * O[y];
+        }
+        joinC[x * N + y] = (float)(max(0.0, min(a, b)) / (double)B * cdW);
+    }
+}
+static void rankLists(double H, const State* cs = nullptr) {
     for (int i = 0; i < N; i++) nbL[0][i].n = nbL[1][i].n = 0;
+    bool cd = cs && cdW > 0; if (cd) joinCosts(*cs);
+    if (rcMode) { if ((rkN++ & 7) == 0) assignDuals(H); } else dualU.assign(N + 1, 0), dualV = dualU;
     for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (nbOk[i * N + j]) {
-        double key = -(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0);
-        nbAdd(1, i, j, key); nbAdd(0, j, i, key);
+        double key = -(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0) + (cd ? joinC[i * N + j] : 0);
+        nbAdd(1, i, j, key - dualV[j]); nbAdd(0, j, i, key - dualU[i]);
     }
 }
 static void buildNeighbours() {
@@ -1829,7 +1889,11 @@ static void buildNeighbours() {
     nbOk.assign((size_t)N * N, 0);   // i -> j can be adjacent: no path j ~> i or i ~> x ~> j, windows meet
     for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (j != i)
         nbOk[i * N + j] = !anc[i][j] && !(desc_[i] & anc[j]).any() && lo[j] <= hi[i] + 1 && lo[i] + 1 <= hi[j];
-    rankLists(Hest);
+    if (envFlag("AN_OLDLIST")) rcMode = 0, cdW = 0, rkP = 20;
+    if (const char* e = getenv("AN_CD")) cdW = atof(e);
+    if (const char* e = getenv("AN_RKP")) rkP = atoi(e);
+    double tq = elapsed(); rankLists(Hest);
+    if (envFlag("MERGED_LOG")) fprintf(stderr, "LISTS %.4f s, assignment %.4f s\n", elapsed() - tq, apMax);
 }
 
 static double OPW0[OP_N] = {0.14, 0.27, 0.18, 0.20, 0.13, 0.08, 0};   // rcn: set by reconInit
@@ -1948,7 +2012,7 @@ INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
     if (w(y) < w(x)) x = y;
     const Nb& nb = nbL[out][x];
     if (!nb.n) return false;
-    y = nb.v[pick21(r, nb.n)];
+    y = nb.v[pickNb(r, nb.n)];
     if (!out) swap(x, y);
     int px = s.pos[x], py = s.pos[y];
     if (py == px + 1) return false;
@@ -2018,12 +2082,12 @@ INL bool propose(const State& s, int op, Mv& mv, ull r, ull q, const Filt& f = F
         return evalBlock(s, a, len, t, mv, true) && f.ok(mv);
     }
     case OP_ARC: {
-        if (rcnOn && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
+        if (rcnOn && ++nbTick >= (1u << rkP)) { nbTick = 0; WKC(0, (rcMode ? 4 : 2) * N * N); rankLists(max(1.0, (double)(Qsum + s.G)), &s); }
         // try to make y follow x directly; half from outgoing, half from incoming lists
         int out = side1(r), xy[2]; xy[!out] = pick22(r, N);
         const Nb& l = nbL[out][xy[!out]];
         if (!l.n) return false;
-        xy[out] = l.v[pick21(r, l.n)];
+        xy[out] = l.v[pickNb(r, l.n)];
         int px = s.pos[xy[0]], py = s.pos[xy[1]], R = -(py > px);
         if (py == px + 1) return false;
         // two ways to make y follow x: move the block starting at y to right after x, or the
@@ -2152,6 +2216,7 @@ static double T0g = 0, T1g = 0; static int saFallback = 0; static ll nWorseSampl
 static const double DRIFT_FP = 0.1, DRIFT_TH = 0.06, DRIFT_M0 = 10, DRIFT_END = 0.85;
 static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe, 0 off, 1 on
 static void runSA(State cur, double tEnd, double t1frac) {
+    saEnd = tEnd;
     // calibration: sample strictly worsening, legal, budget-feasible, finite moves
     vector<double> w;
     for (int it = 0; it < 4000 && (int)w.size() < 400; it++) {
@@ -2206,7 +2271,7 @@ static void runSA(State cur, double tEnd, double t1frac) {
             if (better(keyOf(cur.G, cur.C, cur.E), bestKey) && promote(cur)) setBest();
         }
     }
-    if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d\n", driftD, driftOn);
+    if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d lists=%d assignment max %.4f s\n", driftD, driftOn, rkN, apMax);
     // short final descent from the incumbent (same for both modes would be redundant for PD)
     State b; b.init(bestOrd);
     descend(b, tEnd + 0.05, max(2000, 30 * N));
@@ -2344,7 +2409,9 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
         sAvg /= max(1, N * (N - 1));
         Hest = max(1.0, (double)Qsum + sAvg * (N - 1));
     }
+    saEnd = TL;
     buildNeighbours();
+    if (envFlag("AN_OLDLIST")) skew = 0;
     reconInit(); buildOpTab();
     if (envFlag("ANNEAL_SELFTEST")) selfTest(edf);
     vector<vector<int>> seeds; seeds.push_back(edf);
