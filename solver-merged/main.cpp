@@ -1565,7 +1565,7 @@ static int NW = 1;                          // 64-bit words per position bitset
 // Gain and risk of a pair packed into 30 bits (S << 13 | R; S <= 100000 and R <= 1000 thousandths), so
 // sums of up to 8 pairs stay separable in 64 bits; bit 31: the first agent must precede the second.
 // Row and column N are a sentinel (no neighbour) with zero gain and risk.
-static vector<unsigned> SRm;
+static unsigned SRm[501 * 501];
 static const unsigned SRB = 0x3fffffffu;
 static inline ull srq(int u, int v) { return SRm[u * (N + 1) + v] & SRB; }
 struct Ag { unsigned short b[3]; };         // agent u: rAdj[b[0], b[1]) = direct predecessors, [b[1], b[2]) = successors
@@ -1668,7 +1668,6 @@ struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 template <bool SOLO> static inline __attribute__((always_inline)) int room(const State& s, int a, int len, int left) {
     int mk = left - 1, off = 1 + (N & mk), of2 = (N + 1 - len) & mk, lim = (a ^ mk) + of2, v = 0;
     const short *w = s.w[left] + PAD + a, *o = s.ob + PAD + a;
-    WKC(14, 2 * len + NW);
     if (lim <= 0) return 0;
     for (int k = 0; k < len; k++) {
         v = max(v, ((w[k] - k) ^ mk) + of2);
@@ -1717,7 +1716,6 @@ static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv) {
     if (len > MAXL) return false;
     mv.type = 2; mv.a = a; mv.len = len; mv.t = t;
     if (len < 2 || t < 0 || t + len > N || a < 0 || a + len > N) return false;
-    WKC(14, len * len + 4 * len + NW);
     const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
     for (int k = 0; k < len; k++) { int p = t + len - 1 - k; if (p < s.w[1][PAD + a + k] || p > s.w[0][PAD + a + k]) return false; }
     // an edge inside the block makes some adjacent pair or a pair at distance 2 or 3 ordered
@@ -1772,7 +1770,10 @@ static void applyMove(State& s, const Mv& mv) {
             reverse(wl + t, wl + t + len); reverse(wr + t, wr + t + len);
         }
         s.fix(l); s.fix(l + e - m); s.fix(e);
-        for (int k = l; k < e; k += 4) for (int z = 0; z < 4; z++) s.pos[o[k + z]] = (short)(k + z);   // o[N..] = N is a dummy
+        for (int k = l; k < e; k += 4) {   // o[N..] = N is a dummy
+            short* q = s.pos; const short* u = o + k;
+            q[u[0]] = (short)k; q[u[1]] = (short)(k + 1); q[u[2]] = (short)(k + 2); q[u[3]] = (short)(k + 3);
+        }
         if (hasWin) s.setBits(l, e);
     }
     s.C += mv.dC; s.G += mv.dG; s.E += mv.dE;
@@ -1805,7 +1806,6 @@ static void rankLists(double H) {
 static void buildNeighbours() {
     WKC(0, 8 * N * N);
     NW = (N + 63) / 64;
-    SRm.assign((size_t)(N + 1) * (N + 1), 0);
     for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) SRm[i * (N + 1) + j] = (unsigned)Sm[i * N + j] << 13 | (unsigned)Rm[i * N + j] | (desc_[i][j] ? 1u << 31 : 0);
     hasWin = false;
     for (int i = 0; i < N; i++) hasWin |= lo0[i] > 1 || hi0[i] < N;
@@ -1927,9 +1927,10 @@ template <class F> static inline void reconCands(const State& s, int px, int py,
         memset(rcnDiff, 0, px - py + 3);
         auto forbid = [&](int l, int r) { l = max(l, kl); r = min(r, kh); if (l <= r) { rcnDiff[l - py]++; rcnDiff[r - py + 1]--; } };
         for (int p = py; p <= px; p++) {
-            int lp = p; Adj l = rPred(o[p]);
-            for (int q : l) { int r = s.pos[q]; if (r >= py) lp = min(lp, r); }
-            WKC(14, 3 + l.size());
+            int lp = p; const short *q = rAdj + agL[o[p]].b[0], *e = rAdj + agL[o[p]].b[1];
+            WKC(14, 3 + e - q);
+            for (; q < e; q += 2) { int x = s.pos[q[0]], y = s.pos[q[1]]; x = x < py ? p : x; y = y < py ? p : y; lp = min(lp, min(x, y)); }
+            if (!((lp < p) | (wl[p] > py) | (wr[p] < px))) continue;
             // k in [p + 1, p + px - wr[p]]: the agent at p, in A, cannot shift right by px + 1 - k;
             // k in [p + py + 1 - wl[p], p] or [lp + 1, p]: in M it cannot shift left, or a pred is in A
             forbid(min(lp, p + py - wl[p]) + 1, p);
