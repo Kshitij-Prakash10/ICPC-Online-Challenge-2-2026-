@@ -1663,7 +1663,7 @@ struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 // legal or not, so proposals may drop it before the more expensive legality tests. The default passes
 // every move.
 struct Filt {
-    double thr = -INFINITY, iH = 0, cC = 0; ll slack = LLONG_MAX; bool pure = false;   // pure: cC = 1/B
+    double thr = -INFINITY, iH = 0, cC = 0; ll slack = LLONG_MAX; bool pure = false;   // pure: cC = 1/B + cwX
     __attribute__((always_inline)) bool ok(const Mv& m) const { return !((m.dC > slack) | ((double)m.dG * iH - cC * (double)m.dC - 2e-6 * (double)m.dE <= thr)); }
 };
 
@@ -1832,6 +1832,7 @@ static void assignDuals(double H) {
     apSucc.assign(n, 0); for (int j = 1; j <= n; j++) apSucc[p[j] - 1] = j - 1;
 }
 static int rcMode = 1;  // AN_OLDLIST=1: raw arc values, uniform picks, period 2^20
+static double cwX = 0;          // extra cost weight of the walk and the lists, per unit of cost (see runSA)
 static double cdW = 0.3; static unsigned rkP = 17; static int rkN = 0;   // AN_CD, AN_RKP: weight of the join cost, log2 period
 static vector<float> joinC;     // (cost rise of the cheaper way to bring i directly before j)/B in the current order
 static void joinCosts(const State& s) {
@@ -1848,7 +1849,7 @@ static void joinCosts(const State& s) {
             o = (double)(PO[px + 1] - PO[py + 1]); w = (double)(PW[px + 1] - PW[py + 1]);
             b = o * W[y] - w * O[y];
         }
-        joinC[x * N + y] = (float)(max(0.0, min(a, b)) / (double)B * cdW);
+        joinC[x * N + y] = (float)(max(0.0, min(a, b)) * (cdW / (double)B + cwX));
     }
 }
 static void rankLists(double H, const State* cs = nullptr) {
@@ -2018,7 +2019,7 @@ INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
     if (py == px + 1) return false;
     // The best candidate so far lies in [lo, up] (x - x^2 <= log(1 + x) <= x for x > -0.5), so the exact
     // objective is only needed when a new one falls between the bounds.
-    double lo = f.pure ? f.thr : -INFINITY, up = lo, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B; ll slack = B - s.C; int nc = 0;
+    double lo = f.pure ? f.thr : -INFINITY, up = lo, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B + cwX; ll slack = B - s.C; int nc = 0;
     reconCands(s, px, py, [&](int a, int m, int e) __attribute__((always_inline)) {
         nc++;
         Mv c{0, m, e - m, a, (ll)(PO[e] - PO[m]) * (PW[m] - PW[a]) - (ll)(PO[m] - PO[a]) * (PW[e] - PW[m]), 0, 0};
@@ -2026,8 +2027,8 @@ INL bool proposeRecon(const State& s, Mv& mv, ull r, const Filt& f) {
         double x = (double)c.dG * iH, u = x - (double)c.dC * iB - 2e-6 * (double)c.dE, l = x > -0.5 ? u - x * x : -INFINITY;
         if ((c.dC > slack) | (u <= lo)) return;
         if (l <= up) {
-            l = u = deltaLog(s.G, c.dG, c.dC, c.dE);
-            if (mv.type == 0) up = deltaLog(s.G, mv.dG, mv.dC, mv.dE);
+            l = u = deltaLog(s.G, c.dG, c.dC, c.dE) - cwX * (double)c.dC;
+            if (mv.type == 0) up = deltaLog(s.G, mv.dG, mv.dC, mv.dE) - cwX * (double)mv.dC;
             if (l <= up) return;
         }
         lo = l; up = u; mv = c;
@@ -2214,6 +2215,12 @@ static double T0g = 0, T1g = 0; static int saFallback = 0; static ll nWorseSampl
 // decays linearly to 0 at fraction DRIFT_END. Tight budgets cannot drift that far (C <= B), so they
 // are unaffected. Promotion and the final result always use the true objective.
 static const double DRIFT_FP = 0.1, DRIFT_TH = 0.06, DRIFT_M0 = 10, DRIFT_END = 0.85;
+// Cost weight for binding budgets. At a hard wall C <= B the walk keeps only a slack of about
+// T / w, w = the marginal value of cost there (measured 10 to 100 times the weight 1 of the
+// objective), so most acceptable moves are blocked. The walk therefore carries cost weight cw / B
+// itself (cwX = (cw - 1) / B), adjusted at every clock check from T and the slack alone so that the
+// slack stays near CW_M * T / cw. A loose budget keeps cw at 1, the plain objective. AN_NOCW=1: off.
+static const double CW_M = 5, CW_ETA = 0.002, CW_MAX = 200;
 static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe, 0 off, 1 on
 static void runSA(State cur, double tEnd, double t1frac) {
     saEnd = tEnd;
@@ -2231,8 +2238,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
     double m = w[w.size() / 2];
     if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
     T0g = m / log(2.0); T1g = T0g * t1frac;
-    double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
-    bool probe = !envFlag("ANNEAL_NODRIFT");
+    double t0 = elapsed(), T = T0g, lam = 0, cw = 1, lx = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
+    bool probe = !envFlag("ANNEAL_NODRIFT"), cwOn = !envFlag("AN_NOCW");
     promote(cur);
     const double iB = 1.0 / (double)B; double iH = Qsum + cur.G > 0 ? 1.0 / (double)(Qsum + cur.G) : 1e300, iHb = 0;
     ll Hb = 0, Cb = 0, Eb = 0;
@@ -2250,17 +2257,19 @@ static void runSA(State cur, double tEnd, double t1frac) {
                 } else if (fr >= 0.5 * DRIFT_FP) { dSum += (double)(cur.C - c0) / (double)B; dN++; }
             }
             lam = driftOn == 1 && fr < DRIFT_END ? (DRIFT_M0 - 1) * (1 - fr / DRIFT_END) / (double)B : 0.0;
+            if (cwOn) cw = min(CW_MAX, max(1.0, cw * (1 + CW_ETA * max(-1.0, 1 - (double)(B - cur.C) * iB * cw / (CW_M * T))))), cwX = (cw - 1) * iB;
+            lx = lam + cwX;
         }
         ull r = rng(), q = rng(); int op = pickOp(r); Mv mv; ST.att[op]++;
         double thr = -T * expVar(q);
-        if (!propose(cur, op, mv, r, q, {thr, iH, iB + lam, B - cur.C, lam == 0})) continue;
+        if (!propose(cur, op, mv, r, q, {thr, iH, iB + lx, B - cur.C, lam == 0})) continue;
         ST.leg[op]++;
         // da = log1p(x) + y is compared with the threshold through x - x^2 <= log1p(x) <= x (x > -0.5);
         // the exact value is only needed between the bounds
-        double x = (double)mv.dG * iH, up = x - (iB + lam) * (double)mv.dC - 2e-6 * (double)mv.dE;
+        double x = (double)mv.dG * iH, up = x - (iB + lx) * (double)mv.dC - 2e-6 * (double)mv.dE;
         if (up <= thr) continue;
-        if (!(x > -0.5 && up - x * x > thr) && !(deltaLog(cur.G, mv.dG, mv.dC, mv.dE) - lam * (double)mv.dC > thr)) continue;
-        up += lam * (double)mv.dC;
+        if (!(x > -0.5 && up - x * x > thr) && !(deltaLog(cur.G, mv.dG, mv.dC, mv.dE) - lx * (double)mv.dC > thr)) continue;
+        up += lx * (double)mv.dC;
         bool imp = up > 0 && ((x > -0.5 && up - x * x > 0) || deltaLog(cur.G, mv.dG, mv.dC, mv.dE) > 0);
         applyMove(cur, mv); ST.acc[op]++;
         ll H = Qsum + cur.G; iH = H > 0 ? 1.0 / (double)H : 1e300;
@@ -2271,7 +2280,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
             if (better(keyOf(cur.G, cur.C, cur.E), bestKey) && promote(cur)) setBest();
         }
     }
-    if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d lists=%d assignment max %.4f s\n", driftD, driftOn, rkN, apMax);
+    if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d lists=%d assignment max %.4f s cw=%.2f\n", driftD, driftOn, rkN, apMax, cw);
+    cwX = 0;
     // short final descent from the incumbent (same for both modes would be redundant for PD)
     State b; b.init(bestOrd);
     descend(b, tEnd + 0.05, max(2000, 30 * N));
