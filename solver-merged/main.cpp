@@ -40,7 +40,7 @@
 //   FB_RESTART=<digits> target rules cycled by the cost ILS's noisy restarts (default 20; 2 = exact only)
 //   FB_VNS=0          baseline ILS kicks instead of the adaptive kick schedule (ablation)
 //   FB_CSA=0          no cost-annealing stints between ILS rounds (ablation)
-//   FB_CSAT=<hot>/<cold>/<ils s>/<stint s>/<growth>  cost-annealing schedule (test knob)
+//   FB_CSAT=<hot>/<cold>/<first at s>/<stint s>/<gap s>  cost-annealing schedule (test knob)
 //   FB_TRACE=1|2, FB_STATS=1  front-end trace / one-line statistics on stderr
 //   FB_COSTMIN=1      benchmark probe: run the front end to its cutoff without stopping at
 //                     feasibility, print the cheapest cost reached, exit (no order printed)
@@ -893,9 +893,10 @@ static void costRepair(Sol& s, double deadline) {
 // distance, legal for windows and precedence at every step. Kicks plus repair stay below cost
 // barriers of about 1 % of B; this crosses them (tight windows make slots scarce, and an order
 // then has to pay for an early slot before the agents that need it move in). Returns at the
-// first order within budget, otherwise leaves the coldest walk's best to costRepair.
+// first order within budget. Otherwise the best order of the walk's cold half is repaired, even if it
+// costs more than the cheapest one: it is a new basin, and repair often takes it below.
 static int g_csa = 1;    // FB_CSA=0: no cost annealing
-static double g_csaAt = 0.4, g_csaLen = 0.6, g_csaGrow = 2;  // ILS seconds before each stint, first stint, growth
+static double g_csaAt = 1, g_csaLen = 0.8, g_csaGap = 0.2;  // ILS seconds before the first stint, stint, ILS between
 static double g_csaHot = 0.4, g_csaCold = 0.004;  // temperatures, in units of (cost of all pairs) / N
 static void costAnneal(double deadline, double cutoff) {
     double t0 = elapsed(), span = deadline - t0;
@@ -904,12 +905,13 @@ static void costAnneal(double deadline, double cutoff) {
     ll C = cheapest.C, bc = C, fix = 0;
     for (int i = 0; i < N; ++i) fix += L0 * W[i] + PO[i] * O[i];
     double unit = (double)max<ll>(1, C - fix) / N, T = unit * g_csaHot;
-    ull steps = 0;
+    ull steps = 0; bool cold = false;
     for (ull it = 0;; ++it) {
         if ((it & 1023) == 0) {
             WKC(WK_MOVE_SCAN, 110 * 1024 + 14 * steps); steps = 0;
             double x = (elapsed() - t0) / span;
             if (x >= 1) break;
+            if (x > 0.5 && !cold) { cold = true; bc = LLONG_MAX; }
             T = unit * g_csaHot * pow(g_csaCold / g_csaHot, x);
         }
         ull z = rng();
@@ -1154,7 +1156,7 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     if (const char* e = getenv("FB_CG")) g_cgMode = atoi(e);
     if (const char* e = getenv("FB_VNS")) g_vns = atoi(e);
     if (const char* e = getenv("FB_CSA")) g_csa = atoi(e);
-    if (const char* e = getenv("FB_CSAT")) sscanf(e, "%lf/%lf/%lf/%lf/%lf", &g_csaHot, &g_csaCold, &g_csaAt, &g_csaLen, &g_csaGrow);
+    if (const char* e = getenv("FB_CSAT")) sscanf(e, "%lf/%lf/%lf/%lf/%lf", &g_csaHot, &g_csaCold, &g_csaAt, &g_csaLen, &g_csaGap);
     if (const char* e = getenv("FB_CGFB")) g_cgFallback = atoi(e);
     if (const char* e = getenv("FB_RESTART")) g_restartRules = e;
     if (!instanceLoaded) loadInstance();
@@ -1252,8 +1254,8 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     while (!best.has && elapsed() < cutoff && cheapest.has) {
         if (g_csa && elapsed() >= tCsa) {
             ll c0 = cheapest.C;
-            costAnneal(min(cutoff, elapsed() + g_csaLen), cutoff); g_csaLen *= g_csaGrow;
-            tCsa = elapsed() + g_csaAt;
+            costAnneal(min(cutoff, elapsed() + g_csaLen), cutoff);
+            tCsa = elapsed() + g_csaGap;
             if (cheapest.C < c0) vnsK = 2;
             continue;
         }
