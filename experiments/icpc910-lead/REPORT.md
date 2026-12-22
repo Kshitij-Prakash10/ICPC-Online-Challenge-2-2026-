@@ -41,8 +41,8 @@ The panel total of 914.9 is **not** a judge estimate: main itself scores 911.0 o
   differ by about that much. No family shows a consistent loss.
 - Raw paired rows: `holdout_paired.csv`.
 
-The holdout was built before any patch existed, was not shown to the workers, and was run once, on the
-frozen candidate only.
+The holdout was fixed before either patch in the candidate was committed, was not shown to the
+workers, was not used for any tuning, and was run once, on the frozen candidate only.
 
 ## Ablation
 
