@@ -4,6 +4,7 @@
 Codeforces limits the source field to 65,535 characters. This script:
   1. removes test-only code (built-in self-tests, calibration modes) that never runs
      unless a test environment variable is set,
+     and test switches and log lines (environment variables the judge never sets),
   2. strips comments with the C++ preprocessor (g++ -fpreprocessed, so macros and
      includes are untouched),
   3. drops indentation, blank lines and spaces that are not needed between tokens
@@ -47,6 +48,40 @@ def strip_tests(s):
     s = s.replace('if (lo == hi && !envFlag("ANNEAL_SELFTEST")) {', 'if (lo == hi) {')
     if s.count('OPNAME') == 1:  # only the definition is left once the self-test is gone
         s = re.sub(r'static const char\* OPNAME\[[^\n]*\n', '', s)
+    return s
+
+
+KNOBS = r'(?:FB_|AN_|SB_|ANNEAL_|MERGED_NOFB|MERGED_LOG|MERGED_TIME_SCALE)\w*'
+
+
+def strip_knobs(s):
+    """Remove test switches and log lines: environment variables that the judge never sets. The
+    clock, seed and deterministic-mode variables stay, so the compact file can still be tested."""
+    s = re.sub(r'^[ \t]*if \((?:const char\* e = getenv|envFlag)\("' + KNOBS + r'"\)\) [^{}\n]*;[^\n]*\n', '', s, flags=re.M)
+    s = re.sub(r'!envFlag\("' + KNOBS + r'"\) && ', '', s)
+    s = re.sub(r'!envFlag\("' + KNOBS + r'"\)', 'true', s)
+    s = re.sub(r'envFlag\("' + KNOBS + r'"\)', 'false', s)
+    s = re.sub(r'^[ \t]*if \(false(?: \|\| false)*\) [^{}\n]*;[^\n]*\n', '', s, flags=re.M)
+    # log statements guarded by the trace, statistics and log flags, which only those variables set
+    lit = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+    for m in reversed(list(re.finditer(r'(?<!else )if \((?=(?:g_trace|g_stats|g_costmin|log_)\b(?! ==))', s))):
+        def skip(k, op, cl):     # index after the bracket that matches s[k]
+            depth = 0
+            while True:
+                q = lit.match(s, k)
+                if q: k = q.end(); continue
+                depth += (s[k] == op) - (s[k] == cl); k += 1
+                if depth == 0: return k
+        k = skip(s.index('(', m.start()), '(', ')')
+        while s[k].isspace(): k += 1
+        if s[k] == '{':
+            k = skip(k, '{', '}')
+        else:
+            while s[k] != ';':
+                q = lit.match(s, k); k = q.end() if q else skip(k, '(', ')') if s[k] == '(' else k + 1
+            k += 1
+        assert not re.match(r'\s*else\b', s[k:]), s[m.start():k + 20]
+        s = s[:m.start()] + s[k:]
     return s
 
 
@@ -105,7 +140,7 @@ def main():
     a = ap.parse_args()
     with tempfile.TemporaryDirectory() as d:
         notest = os.path.join(d, 'notest.cpp')
-        open(notest, 'w').write(strip_tests(open(a.src).read()))
+        open(notest, 'w').write(strip_knobs(strip_tests(open(a.src).read())))
         nocomment = subprocess.run(['g++', '-fpreprocessed', '-dD', '-E', '-P', notest],
                                    capture_output=True, text=True, check=True).stdout
         compact = squeeze(nocomment)
