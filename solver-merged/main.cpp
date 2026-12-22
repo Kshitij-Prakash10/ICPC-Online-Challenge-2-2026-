@@ -47,6 +47,9 @@
 //                     feasibility, print the cheapest cost reached, exit (no order printed)
 //   FB_CGBENCH=1, FB_FLOWCAL=<reps>  construction-only comparison / work-clock calibration, exit
 #include <bits/stdc++.h>
+#ifdef __SSE2__
+#include <emmintrin.h>
+#endif
 using namespace std;
 typedef long long ll;
 typedef unsigned long long ull;
@@ -1420,16 +1423,13 @@ static bool edfComplete(const vector<char>& placed, int k, vector<int>* out) {
 // Greedy constructor guarded by the EDF prefix oracle. key(x, prev, remainingO, remainingW)
 // xoshiro256** (a fraction of mt19937_64's cost per draw); AN_BASERNG=1 restores mt19937_64, the
 // linear operator pick and the exact acceptance test, i.e. the random stream of 3e2f4bb (ablation).
-static bool baseRng = false;
 struct Rng {
-    ull x[4] = {1, 2, 3, 4}; mt19937_64 m;
+    ull x[4] = {1, 2, 3, 4};
     void seed(ull v) {
-        m.seed(v);
         for (ull& w : x) { v += 0x9e3779b97f4a7c15ULL; ull z = v; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; w = z ^ (z >> 31); }
     }
     static ull rotl(ull v, int k) { return (v << k) | (v >> (64 - k)); }
     ull operator()() {
-        if (baseRng) return m();
         ull r = rotl(x[1] * 5, 7) * 9, t = x[1] << 17;
         x[2] ^= x[0]; x[3] ^= x[1]; x[1] ^= x[2]; x[0] ^= x[3]; x[2] ^= t; x[3] = rotl(x[3], 45);
         return r;
@@ -1437,16 +1437,21 @@ struct Rng {
 };
 static Rng rng;
 static inline double urand() { return (rng() >> 11) * (1.0 / 9007199254740992.0); }
-// exp(x) for -30 <= x <= 0 (SA acceptance only): 2^k * poly(2^f), relative error < 2e-6
-static inline double fexp(double x) {
-    double y = x * 1.4426950408889634;
-    int k = (int)y; if (k > y) k--;
-    double f = y - k, p = 1 + f * (0.6931471805599453 + f * (0.2402265069591007 + f * (0.0555041086648216 + f * (0.0096181291076285
-                 + f * (0.0013333558146428 + f * (0.0001540353039338 + f * 0.0000152527338040))))));
-    ull b = (ull)(k + 1023) << 52; double t; memcpy(&t, &b, 8);
-    return p * t;
-}
 static inline int irand(int n) { return (int)(((rng() >> 32) * (ull)n) >> 32); }  // multiply-shift: no division
+// One proposal uses two draws r, q split into independent fields (rcn draws a third):
+//   r: operator 10 bits | side 1 | percentage 10 | distance or list index 21 | position 22
+//   q: percentage 10 bits | length 10 | fraction of the exponential variate 24 | its exponent 20
+static inline int pick22(ull r, int n) { return (int)((r & 4194303) * n >> 22); }
+static inline int pick21(ull r, int n) { return (int)((r >> 22 & 2097151) * n >> 21); }
+static inline int side1(ull r) { return r >> 53 & 1; }
+static inline int pct10(ull r) { return r >> 43 & 1023; }
+static inline int len3(ull q) { return (int)((q >> 44 & 1023) * 3 >> 10); }
+// -ln(u) for u uniform on (0, 1]: k ln 2 + F, k geometric (trailing zeros), F = -ln(1 - f / 2)
+static double lnTab[258];
+static inline double expVar(ull q) {
+    unsigned lo = (unsigned)q; int k = __builtin_ctz(lo | 1u << 20), i = q >> 36 & 255;
+    return k * 0.6931471805599453 + lnTab[i] + (int)(q >> 20 & 65535) * (1 / 65536.0) * (lnTab[i + 1] - lnTab[i]);
+}
 
 static double Hest = 1;
 // Saturated-slot filter (1-based slots, next slot k+1): returns d*, the first deadline whose
@@ -1552,81 +1557,126 @@ static bool greedyConstruct(int variant, double noise, vector<int>& ord, double 
 //  * windows of the jumped agents: they all shift by len, which is legal iff none of them has
 //    less than len slack on that side; the positions with slack < k (k = 1..MAXL) are kept as
 //    bitsets per state, so the test is a masked scan over N/64 words
-// Cost deltas use prefix sums of O and W along the order. Both are refreshed by applyMove over
-// the range of positions it touches. No operator proposes blocks longer than MAXL.
-static const int MAXL = 4;
+// Cost deltas use prefix sums of O and W along the order (both below 2^25). No operator proposes
+// blocks longer than MAXL, except OP_RCN. Everything the annealer reads per position is a flat array
+// in State; a move is a rotation of these arrays, done 16 bytes at a time.
+static const int MAXL = 4, PAD = 8, CAP = 512 + 2 * PAD;
 static int NW = 1;                          // 64-bit words per position bitset
-// Gain and risk of a pair packed into 32 bits (S << 10 | R; S <= 100000 and R <= 1000 thousandths),
-// so the N*N table is half the size. The pairs of the current order are also cached per position.
+// Gain and risk of a pair packed into 30 bits (S << 13 | R; S <= 100000 and R <= 1000 thousandths), so
+// sums of up to 8 pairs stay separable in 64 bits; bit 31: the first agent must precede the second.
+// Row and column N are a sentinel (no neighbour) with zero gain and risk.
 static vector<unsigned> SRm;
-static inline void qAdd(unsigned q, int sg, ll& g, ll& e) { g += sg * (ll)(q >> 10); e += sg * (ll)(q & 1023); }
-static inline unsigned srq(int u, int v) { return (u < 0 || v < 0) ? 0u : SRm[u * N + v]; }
-static inline void pairAdd(int u, int v, int sg, ll& g, ll& e) { if (u >= 0 && v >= 0) qAdd(SRm[u * N + v], sg, g, e); }
-static vector<vector<int>> rPred, rSucc;    // transitive reduction of the precedence DAG
+static const unsigned SRB = 0x3fffffffu;
+static inline ull srq(int u, int v) { return SRm[u * (N + 1) + v] & SRB; }
+struct Ag { unsigned short b[3]; };         // agent u: rAdj[b[0], b[1]) = direct predecessors, [b[1], b[2]) = successors
+static Ag agL[512];
+static short rAdj[2 * 5000 + 8];            // transitive reduction of the precedence DAG
+struct Adj { const short *b_, *e_; const short* begin() const { return b_; } const short* end() const { return e_; } size_t size() const { return e_ - b_; } };
+static inline Adj rPred(int u) { return {rAdj + agL[u].b[0], rAdj + agL[u].b[1]}; }
+static inline Adj rSucc(int u) { return {rAdj + agL[u].b[1], rAdj + agL[u].b[2]}; }
+static bool hasWin = true;                  // some agent has a position window
+typedef int V4 __attribute__((vector_size(16)));
+typedef short V8 __attribute__((vector_size(16)));
+template <class V> static inline V ld(const void* p) { V v; memcpy(&v, p, 16); return v; }
+template <class V> static inline void st(void* p, V v) { memcpy(p, &v, 16); }
+// Move p[l, m) up by d (or down, d < 0) and add c, in 16-byte steps; the bytes outside the target
+// range that the last step touches are saved and written back.
+template <class V, class T> static inline void shiftAdd(T* p, int l, int m, int d, V cv) {
+    const int K = 16 / sizeof(T);
+    if (d > 0) {
+        V sv = ld<V>(p + l + d - K);
+        for (int k = m; k > l; k -= K) st(p + k + d - K, ld<V>(p + k - K) + cv);
+        st(p + l + d - K, sv);
+    } else {
+        V sv = ld<V>(p + m + d);
+        for (int k = l; k < m; k += K) st(p + k + d, ld<V>(p + k) + cv);
+        st(p + m + d, sv);
+    }
+}
+// Exchange p[l, m) and p[m, e); cx and cy are added to the elements of the first and second part.
+template <class V, class T> static inline void rot(T* p, int l, int m, int e, V cx, V cy) {
+    T tb[CAP]; const int K = 16 / sizeof(T); int lx = m - l, ly = e - m;
+    if (ly <= lx) {
+        for (int k = 0; k < ly; k += K) st(tb + k, ld<V>(p + m + k));
+        shiftAdd<V>(p, l, m, ly, cx);
+        for (int k = 0; k < ly; k++) p[l + k] = tb[k] + (T)cy[0];
+    } else {
+        for (int k = 0; k < lx; k += K) st(tb + k, ld<V>(p + l + k));
+        shiftAdd<V>(p, m, e, -lx, cy);
+        for (int k = 0; k < lx; k++) p[l + ly + k] = tb[k] + (T)cx[0];
+    }
+}
 struct State {
-    vector<int> ord, pos;
-    vector<ll> PO, PW;                      // PO[k] = sum of O over ord[0..k)
-    vector<ull> bR, bL;                     // layer k-1, bit p: agent at p cannot shift right/left by k
-    vector<unsigned> ar;                    // ar[k] = packed pair (ord[k-1], ord[k]); ar[0] = ar[N] = 0
+    // per position k, offset PAD: agent, its window (0-based), O and W prefix sums over [0, k), packed
+    // pair (k-1, k); o(-1) = o(N) = N (sentinel)
+    short ob[CAP], wl[CAP], wr[CAP], pos[CAP];
+    int po[CAP], pw[CAP]; unsigned ab[CAP];
+    unsigned short bits[2 * MAXL][CAP / 16 + 4];   // layer k-1 (+ MAXL), bit p: agent at p cannot shift right (left) by k
     ll C = 0, G = 0, E = 0;
+    vector<int> ord() const { return vector<int>(ob + PAD, ob + PAD + N); }
     void init(const vector<int>& o) {
         WKC(6, N);
-        ord = o; pos.assign(N, 0);
-        PO.assign(N + 1, 0); PW.assign(N + 1, 0);
-        bR.assign((size_t)MAXL * NW, 0); bL.assign((size_t)MAXL * NW, 0);
-        ar.assign(N + 1, 0);
-        for (int k = 1; k < N; k++) ar[k] = SRm[ord[k - 1] * N + ord[k]];
-        refresh(0, N - 1);
-        Eval e = evaluate(ord); C = e.cost; G = e.G; E = e.E;
+        memset((void*)this, 0, sizeof *this);
+        ob[PAD - 1] = ob[PAD + N] = (short)N;
+        for (int k = 0; k < N; k++) {
+            int x = o[k]; ob[PAD + k] = (short)x; pos[x] = (short)k; wl[PAD + k] = (short)(lo0[x] - 1); wr[PAD + k] = (short)(hi0[x] - 1);
+            po[PAD + k + 1] = po[PAD + k] + (int)O[x]; pw[PAD + k + 1] = pw[PAD + k] + (int)W[x];
+            if (k) ab[PAD + k] = SRm[o[k - 1] * (N + 1) + x];
+        }
+        setBits(0, N);
+        Eval e = evaluate(o); C = e.cost; G = e.G; E = e.E;
     }
-    void refresh(int l, int r) {  // positions l..r changed (prefix sums before l are unchanged)
-        for (int w = l >> 6; w <= (r >> 6); w++) {   // one 64-position word of the bitsets at a time
-            int k0 = max(l, w << 6), k1 = min(r, (w << 6) + 63);
-            ull accR[MAXL] = {}, accL[MAXL] = {};
-            for (int k = k0; k <= k1; k++) {
-                int x = ord[k];
-                pos[x] = k;
-                PO[k + 1] = PO[k] + O[x]; PW[k + 1] = PW[k] + W[x];
-                int sR = hi0[x] - (k + 1), sL = (k + 1) - lo0[x];
-                ull bit = 1ULL << (k & 63);
-                if (sR < MAXL) for (int q = max(sR, 0); q < MAXL; q++) accR[q] |= bit;
-                if (sL < MAXL) for (int q = max(sL, 0); q < MAXL; q++) accL[q] |= bit;
-            }
-            ull m = (~0ULL >> (63 - (k1 & 63))) & (~0ULL << (k0 & 63));
+    void setBits(int l, int e) {   // positions [l, e) changed
+        for (int g = l >> 4; g <= (e - 1) >> 4; g++) {
+            const short *R = wr + PAD + 16 * g, *L = wl + PAD + 16 * g;
+#ifdef __SSE2__
+            __m128i k0 = _mm_add_epi16(_mm_set1_epi16((short)(16 * g)), _mm_set_epi16(7, 6, 5, 4, 3, 2, 1, 0)), k1 = _mm_add_epi16(k0, _mm_set1_epi16(8));
+            __m128i r0 = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)R), k0), r1 = _mm_sub_epi16(_mm_loadu_si128((const __m128i*)(R + 8)), k1);
+            __m128i l0 = _mm_sub_epi16(k0, _mm_loadu_si128((const __m128i*)L)), l1 = _mm_sub_epi16(k1, _mm_loadu_si128((const __m128i*)(L + 8)));
+            __m128i rr = _mm_packs_epi16(r0, r1), ll_ = _mm_packs_epi16(l0, l1);   // slacks, saturated to 8 bits
             for (int q = 0; q < MAXL; q++) {
-                ull& R_ = bR[q * NW + w]; R_ = (R_ & ~m) | accR[q];
-                ull& L_ = bL[q * NW + w]; L_ = (L_ & ~m) | accL[q];
+                __m128i c = _mm_set1_epi8((char)(q + 1));
+                bits[q][g] = (unsigned short)_mm_movemask_epi8(_mm_cmpgt_epi8(c, rr)); bits[MAXL + q][g] = (unsigned short)_mm_movemask_epi8(_mm_cmpgt_epi8(c, ll_));
             }
+#else
+            for (int q = 0; q < MAXL; q++) {
+                int a = 0, b = 0;
+                for (int i = 0; i < 16; i++) { a |= (R[i] - (16 * g + i) <= q) << i; b |= (16 * g + i - L[i] <= q) << i; }
+                bits[q][g] = (unsigned short)a; bits[MAXL + q][g] = (unsigned short)b;
+            }
+#endif
         }
     }
+    void fix(int k) { ab[PAD + k] = k > 0 && k < N ? SRm[ob[PAD + k - 1] * (N + 1) + ob[PAD + k]] : 0; }
 };
-static inline bool anyBit(const ull* b, int l, int r) {  // any set bit in [l, r]
+static inline ull word(const unsigned short* b, int w) { ull v; memcpy(&v, b + 4 * w, 8); return v; }
+static inline bool anyBit(const unsigned short* b, int l, int r) {  // any set bit in [l, r]
     if (l > r) return false;
     int wl = l >> 6, wr = r >> 6;
     ull ml = ~0ULL << (l & 63), mr = ~0ULL >> (63 - (r & 63));
-    if (wl == wr) return (b[wl] & ml & mr) != 0;
-    if (b[wl] & ml) return true;
-    for (int w = wl + 1; w < wr; w++) if (b[w]) return true;
-    return (b[wr] & mr) != 0;
+    if (wl == wr) return (word(b, wl) & ml & mr) != 0;
+    ull v = (word(b, wl) & ml) | (word(b, wr) & mr);
+    for (int w = wl + 1; w < wr; w++) v |= word(b, w);
+    return v != 0;
 }
-static inline int lastBitBelow(const ull* b, int a) {  // highest set index < a, or -1
+static inline int lastBitBelow(const unsigned short* b, int a) {  // highest set index < a, or -1
     if (a <= 0) return -1;
     int p = a - 1, w = p >> 6;
-    ull m = b[w] & (~0ULL >> (63 - (p & 63)));
+    ull m = word(b, w) & (~0ULL >> (63 - (p & 63)));
     while (true) {
         if (m) return (w << 6) + 63 - __builtin_clzll(m);
         if (--w < 0) return -1;
-        m = b[w];
+        m = word(b, w);
     }
 }
-static inline int firstBitFrom(const ull* b, int a) {  // lowest set index >= a, or N
+static inline int firstBitFrom(const unsigned short* b, int a) {  // lowest set index >= a, or N
     if (a >= N) return N;
     int w = a >> 6;
-    ull m = b[w] & (~0ULL << (a & 63));
+    ull m = word(b, w) & (~0ULL << (a & 63));
     while (true) {
         if (m) return min(N, (w << 6) + __builtin_ctzll(m));
         if (++w >= NW) return N;
-        m = b[w];
+        m = word(b, w);
     }
 }
 
@@ -1639,135 +1689,107 @@ struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 // Exterior constraints of block [a, a+len) placed at start t (t != a): precedence with direct
 // neighbours outside the block and the windows of the agents it jumps over.
 static inline bool blockExteriorOk(const State& s, int a, int len, int t) {
-    const int* o = s.ord.data();
+    const short* o = s.ob + PAD;
     if (t < a) {
-        for (int k = 0; k < len; k++) for (int p : rPred[o[a + k]]) { int q = s.pos[p]; if (q >= t && q < a) return false; }
-        return !anyBit(&s.bR[(len - 1) * NW], t, a - 1);
+        for (int k = 0; k < len; k++) for (int p : rPred(o[a + k])) { int q = s.pos[p]; if (q >= t && q < a) return false; }
+        return !anyBit(s.bits[len - 1], t, a - 1);
     } else {
-        for (int k = 0; k < len; k++) for (int p : rSucc[o[a + k]]) { int q = s.pos[p]; if (q >= a + len && q < t + len) return false; }
-        return !anyBit(&s.bL[(len - 1) * NW], a + len, t + len - 1);
+        for (int k = 0; k < len; k++) for (int p : rSucc(o[a + k])) { int q = s.pos[p]; if (q >= a + len && q < t + len) return false; }
+        return !anyBit(s.bits[MAXL + len - 1], a + len, t + len - 1);
     }
 }
-// Exterior cost change of moving block [a, a+len) to start t (no reversal).
-static inline ll blockDC(const State& s, int a, int len, int t) {
-    ll OA = s.PO[a + len] - s.PO[a], WA = s.PW[a + len] - s.PW[a];
-    if (t < a) { ll sO = s.PO[a] - s.PO[t], sW = s.PW[a] - s.PW[t]; return OA * sW - sO * WA; }
-    ll sO = s.PO[t + len] - s.PO[a + len], sW = s.PW[t + len] - s.PW[a + len];
-    return sO * WA - OA * sW;
+static inline void setGE(Mv& mv, ull P, ull M) { mv.dG = (ll)(P >> 13) - (ll)(M >> 13); mv.dE = (ll)(P & 8191) - (ll)(M & 8191); }
+// Deltas of moving block [a, a+len) to start t != a, reversed if rev (inner pairs not included).
+static inline void blockDelta(const State& s, int a, int len, int t, bool rev, Mv& mv) {
+    const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
+    int b = a + len, ct = t < a ? t : t + len, e = t < a ? a : b, x = rev ? o[b - 1] : o[a], y = rev ? o[a] : o[b - 1];
+    mv.dC = (ll)(PO[b] - PO[a]) * (PW[e] - PW[ct]) - (ll)(PO[e] - PO[ct]) * (PW[b] - PW[a]);
+    setGE(mv, srq(o[a - 1], o[b]) + srq(o[ct - 1], x) + srq(y, o[ct]), (ull)(A[a] & SRB) + (A[b] & SRB) + (A[ct] & SRB));
 }
 // trusted: t was drawn from leftLimit/rightLimit, so the legality checks are skipped
-static bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
+static inline bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
     if (len > MAXL) return false;   // not proposed
     mv.type = 0; mv.a = a; mv.len = len; mv.t = t;
     if (t == a || t < 0 || t + len > N || a < 0 || a + len > N || len < 1) return false;
-    const int* o = s.ord.data();
     if (len == 1 && (t == a + 1 || t == a - 1)) {   // adjacent exchange: one pair, two windows
-        int x = o[a], y = o[t];
-        if (t > a ? (desc_[x][y] || a + 2 > hi0[x] || a + 1 < lo0[y]) : (desc_[y][x] || a < lo0[x] || a + 1 > hi0[y])) return false;
+        int p = min(a, t);
+        if ((int)s.ab[PAD + p + 1] < 0 || p + 1 > s.wr[PAD + p] || p < s.wl[PAD + p + 1]) return false;
     } else if (!trusted) {
         WKC(14, 4 * len + NW);
-        for (int k = 0; k < len; k++) { int x = o[a + k]; if (t + k + 1 < lo0[x] || t + k + 1 > hi0[x]) return false; }
+        for (int k = 0; k < len; k++) if (t + k < s.wl[PAD + a + k] || t + k > s.wr[PAD + a + k]) return false;
         if (!blockExteriorOk(s, a, len, t)) return false;
     }
-    mv.dC = blockDC(s, a, len, t);
-    int prv = a > 0 ? o[a - 1] : -1, nxt = a + len < N ? o[a + len] : -1;
-    int a0 = o[a], ae = o[a + len - 1], c, d;
-    if (t < a) { c = t > 0 ? o[t - 1] : -1; d = o[t]; }
-    else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
-    ll g = 0, e = 0;
-    qAdd(s.ar[a], -1, g, e); qAdd(s.ar[a + len], -1, g, e); qAdd(s.ar[t < a ? t : t + len], -1, g, e);
-    pairAdd(prv, nxt, 1, g, e); pairAdd(c, a0, 1, g, e); pairAdd(ae, d, 1, g, e);
-    mv.dG = g; mv.dE = e;
+    blockDelta(s, a, len, t, false, mv);
     WKC(WK_LEGAL, 1);
     return true;
 }
 // known: 1 = the caller already checked x's successors, 2 = y's predecessors
-static bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0) {
+static inline bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0) {
     mv.type = 1; mv.a = i; mv.t = j; mv.len = 1;
     if (i > j) swap(i, j), mv.a = i, mv.t = j;
     if (j < i + 2 || i < 0 || j >= N) return false;
     WKC(14, 8);
-    const int* o = s.ord.data();
+    const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
     int x = o[i], y = o[j];
-    if (j + 1 < lo0[x] || j + 1 > hi0[x] || i + 1 < lo0[y] || i + 1 > hi0[y]) return false;
+    if (j < s.wl[PAD + i] || j > s.wr[PAD + i] || i < s.wl[PAD + j] || i > s.wr[PAD + j]) return false;
     // x jumps over (i, j]: no direct successor there; y jumps over [i, j): no direct predecessor
-    if (known != 1) for (int q : rSucc[x]) if (s.pos[q] <= j) return false;
-    if (known != 2) for (int q : rPred[y]) if (s.pos[q] >= i) return false;
-    ll sO = s.PO[j] - s.PO[i + 1], sW = s.PW[j] - s.PW[i + 1];
-    mv.dC = sO * W[x] - O[x] * sW + O[y] * sW - sO * W[y] + O[y] * W[x] - O[x] * W[y];
-    int p = i > 0 ? o[i - 1] : -1, n1 = o[i + 1], p2 = o[j - 1], n2 = j + 1 < N ? o[j + 1] : -1;
-    ll g = 0, e = 0;
-    qAdd(s.ar[i], -1, g, e); qAdd(s.ar[i + 1], -1, g, e); qAdd(s.ar[j], -1, g, e); qAdd(s.ar[j + 1], -1, g, e); pairAdd(p, y, 1, g, e); pairAdd(y, n1, 1, g, e); pairAdd(p2, x, 1, g, e); pairAdd(x, n2, 1, g, e);
-    mv.dG = g; mv.dE = e;
+    if (known != 1) for (int q : rSucc(x)) if (s.pos[q] <= j) return false;
+    if (known != 2) for (int q : rPred(y)) if (s.pos[q] >= i) return false;
+    ll sO = PO[j] - PO[i + 1], sW = PW[j] - PW[i + 1], Ox = PO[i + 1] - PO[i], Wx = PW[i + 1] - PW[i], Oy = PO[j + 1] - PO[j], Wy = PW[j + 1] - PW[j];
+    mv.dC = sO * (Wx - Wy) + (Oy - Ox) * sW + Oy * Wx - Ox * Wy;
+    setGE(mv, srq(o[i - 1], y) + srq(y, o[i + 1]) + srq(o[j - 1], x) + srq(x, o[j + 1]), (ull)(A[i] & SRB) + (A[i + 1] & SRB) + (A[j] & SRB) + (A[j + 1] & SRB));
     WKC(WK_LEGAL, 1);
     return true;
 }
 // trusted: t was drawn from leftLimit/rightLimit (the exterior constraints do not depend on the
 // order inside the block), so only the members' windows and the inner order are checked
-static bool evalRev(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
+static inline bool evalRev(const State& s, int a, int len, int t, Mv& mv, bool trusted = false) {
     if (len > MAXL) return false;
     mv.type = 2; mv.a = a; mv.len = len; mv.t = t;
     if (len < 2 || t < 0 || t + len > N || a < 0 || a + len > N) return false;
     WKC(14, len * len + 4 * len + NW);
-    const int* o = s.ord.data();
-    for (int k = 0; k < len; k++) {
-        int x = o[a + k], slot = t + (len - 1 - k) + 1;
-        if (slot < lo0[x] || slot > hi0[x]) return false;
+    const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
+    for (int k = 0; k < len; k++) { int p = t + len - 1 - k; if (p < s.wl[PAD + a + k] || p > s.wr[PAD + a + k]) return false; }
+    // an edge inside the block makes some adjacent pair or a pair at distance 2 or 3 ordered
+    ll dInt = 0; ull P = 0, M = 0; unsigned bad = 0;
+    for (int j = a + 1; j < a + len; j++) {
+        dInt += (ll)(PO[j + 1] - PO[j]) * (PW[j] - PW[a]) - (ll)(PO[j] - PO[a]) * (PW[j + 1] - PW[j]);
+        P += srq(o[j], o[j - 1]); M += A[j] & SRB; bad |= A[j];
+        for (int i = a; i < j - 1; i++) bad |= SRm[o[i] * (N + 1) + o[j]];
     }
-    ll dInt = 0, gInt = 0, eInt = 0;
-    for (int i = 0; i < len; i++) for (int j = i + 1; j < len; j++) {
-        int xi = o[a + i], xj = o[a + j];
-        if (anc[xj][xi]) return false;
-        dInt += O[xj] * W[xi] - O[xi] * W[xj];
-    }
-    if (t != a && !trusted && !blockExteriorOk(s, a, len, t)) return false;
-    for (int k = 0; k + 1 < len; k++) {
-        int u = o[a + k], v = o[a + k + 1];
-        pairAdd(v, u, 1, gInt, eInt); qAdd(s.ar[a + k + 1], -1, gInt, eInt);
-    }
-    mv.dC = (t != a ? blockDC(s, a, len, t) : 0) + dInt;
-    int prv = a > 0 ? o[a - 1] : -1, nxt = a + len < N ? o[a + len] : -1;
-    int a0 = o[a], ae = o[a + len - 1];
-    if (t == a) {
-        ll g = 0, e = 0;
-        qAdd(s.ar[a], -1, g, e); qAdd(s.ar[a + len], -1, g, e); pairAdd(prv, ae, 1, g, e); pairAdd(a0, nxt, 1, g, e);
-        mv.dG = g + gInt; mv.dE = e + eInt;
+    if ((int)bad < 0) return false;
+    if (t != a) {
+        if (!trusted && !blockExteriorOk(s, a, len, t)) return false;
+        blockDelta(s, a, len, t, true, mv);
     } else {
-        int c, d;
-        if (t < a) { c = t > 0 ? o[t - 1] : -1; d = o[t]; }
-        else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
-        ll g = 0, e = 0;
-        qAdd(s.ar[a], -1, g, e); qAdd(s.ar[a + len], -1, g, e); qAdd(s.ar[t < a ? t : t + len], -1, g, e);
-        pairAdd(prv, nxt, 1, g, e); pairAdd(c, ae, 1, g, e); pairAdd(a0, d, 1, g, e);
-        mv.dG = g + gInt; mv.dE = e + eInt;
+        int b = a + len; mv.dC = 0;
+        setGE(mv, srq(o[a - 1], o[b - 1]) + srq(o[a], o[b]), (ull)(A[a] & SRB) + (A[b] & SRB));
     }
+    mv.dC += dInt; mv.dG += (ll)(P >> 13) - (ll)(M >> 13); mv.dE += (ll)(P & 8191) - (ll)(M & 8191);
     WKC(WK_LEGAL, 1);
     return true;
 }
 // Legal start range of block [a, a+len) without reversal, one side at a time: every t in
 // [leftLimit, a) and in (a, rightLimit] passes evalBlock. Precondition: len <= MAXL.
-static int leftLimit(const State& s, int a, int len) {
+static inline int leftLimit(const State& s, int a, int len) {
     WKC(14, 2 * len + NW);
-    const int* o = s.ord.data();
-    int L = lastBitBelow(&s.bR[(len - 1) * NW], a) + 1;
+    int L = lastBitBelow(s.bits[len - 1], a) + 1;
     for (int k = 0; k < len; k++) {
-        int x = o[a + k];
-        L = max(L, lo0[x] - 1 - k);
-        for (int p : rPred[x]) { int q = s.pos[p]; if (q < a) L = max(L, q + 1); }
+        L = max(L, s.wl[PAD + a + k] - k);
+        for (int p : rPred(s.ob[PAD + a + k])) { int q = s.pos[p]; L = max(L, q < a ? q + 1 : 0); }
     }
     return L;
 }
-static int rightLimit(const State& s, int a, int len) {
+static inline int rightLimit(const State& s, int a, int len) {
     WKC(14, 2 * len + NW);
-    const int* o = s.ord.data();
-    int R = min(N, firstBitFrom(&s.bL[(len - 1) * NW], a + len)) - len;
+    int b = a + len, R = firstBitFrom(s.bits[MAXL + len - 1], b);
     for (int k = 0; k < len; k++) {
-        int x = o[a + k];
-        R = min(R, hi0[x] - 1 - k);
-        for (int p : rSucc[x]) { int q = s.pos[p]; if (q >= a + len) R = min(R, q - len); }
+        R = min(R, s.wr[PAD + a + k] - k + len);
+        for (int p : rSucc(s.ob[PAD + a + k])) { int q = s.pos[p]; R = min(R, q >= b ? q : N); }
     }
-    return R;
+    return R - len;
 }
+
 static void applyRaw(vector<int>& ord, const Mv& mv) {
     if (mv.type == 1) { swap(ord[mv.a], ord[mv.t]); return; }
     int a = mv.a, len = mv.len, t = mv.t;
@@ -1777,72 +1799,84 @@ static void applyRaw(vector<int>& ord, const Mv& mv) {
 }
 static void applyMove(State& s, const Mv& mv) {
     WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
-    applyRaw(s.ord, mv);
-    const int* o = s.ord.data(); unsigned* A = s.ar.data();
-    auto fix = [&](int k) { if (k > 0 && k < N) A[k] = SRm[o[k - 1] * N + o[k]]; };
-    int l, r, a = mv.a, t = mv.t, len = mv.len;
-    if (mv.type == 1) { l = a; r = t; fix(a); fix(a + 1); fix(t); fix(t + 1); }
-    else if (len > MAXL) {   // segment exchange (OP_RCN): every pair moves with its second agent
-        l = min(a, t); r = max(a, t) + len - 1;
-        int mid = t < a ? a : a + len;
-        rotate(A + l, A + mid, A + r + 1); A[0] = 0;
-        fix(l); fix(l + r + 1 - mid); fix(r + 1);
+    short *o = s.ob + PAD, *wl = s.wl + PAD, *wr = s.wr + PAD; int *PO = s.po + PAD + 1, *PW = s.pw + PAD + 1; unsigned* A = s.ab + PAD;
+    int a = mv.a, t = mv.t, len = mv.len;
+    if (mv.type == 1) {
+        int dO = PO[t] - PO[t - 1] - PO[a] + PO[a - 1], dW = PW[t] - PW[t - 1] - PW[a] + PW[a - 1];
+        swap(o[a], o[t]); s.pos[o[a]] = (short)a; s.pos[o[t]] = (short)t;
+        for (int* p : {PO, PW}) { V4 sv = ld<V4>(p + t), c = (p == PO ? dO : dW) - V4{}; for (int k = a; k < t; k += 4) st(p + k, ld<V4>(p + k) + c); st(p + t, sv); }
+        s.fix(a); s.fix(a + 1); s.fix(t); s.fix(t + 1);
+        if (hasWin) { swap(wl[a], wl[t]); swap(wr[a], wr[t]); s.setBits(a, a + 1); s.setBits(t, t + 1); }
+    } else {
+        int l = min(a, t), e = max(a, t) + len, m = t < a ? a : a + len;
+        if (t != a) {
+            int xO = PO[m - 1] - PO[l - 1], yO = PO[e - 1] - PO[m - 1], xW = PW[m - 1] - PW[l - 1], yW = PW[e - 1] - PW[m - 1];
+            rot<V8>(o, l, m, e, V8{}, V8{});
+            rot<V4>(PO, l, m, e, yO - V4{}, -xO - V4{}); rot<V4>(PW, l, m, e, yW - V4{}, -xW - V4{});
+            rot<V4>(A, l, m, e, V4{}, V4{});
+            if (hasWin) { rot<V8>(wl, l, m, e, V8{}, V8{}); rot<V8>(wr, l, m, e, V8{}, V8{}); }
+        }
+        if (mv.type == 2) {
+            int tO[MAXL], tW[MAXL];
+            for (int k = 0; k < len; k++) { tO[k] = PO[t + k] - PO[t + k - 1]; tW[k] = PW[t + k] - PW[t + k - 1]; }
+            for (int k = 0; k + 1 < len; k++) { PO[t + k] = PO[t + k - 1] + tO[len - 1 - k]; PW[t + k] = PW[t + k - 1] + tW[len - 1 - k]; }
+            reverse(o + t, o + t + len);
+            for (int k = 1; k < len; k++) s.fix(t + k);
+            if (hasWin) reverse(wl + t, wl + t + len), reverse(wr + t, wr + t + len);
+        }
+        s.fix(l); s.fix(l + e - m); s.fix(e);
+        for (int k = l; k < e; k++) s.pos[o[k]] = (short)k;
+        if (hasWin) s.setBits(l, e);
     }
-    else {
-        l = min(a, t); r = max(a, t) + len - 1;
-        // pairs inside the jumped segment only shift by len; pairs inside the block move with it
-        unsigned in[MAXL];
-        for (int k = 1; k < len; k++) in[k] = A[a + k];
-        if (t < a) memmove(A + t + len + 1, A + t + 1, sizeof(unsigned) * (a - t - 1));
-        else if (t > a) memmove(A + a + 1, A + a + len + 1, sizeof(unsigned) * (t - a - 1));
-        for (int k = 1; k < len; k++) A[t + k] = in[k];
-        if (mv.type == 2) for (int k = 1; k < len; k++) fix(t + k);
-        fix(t); fix(t + len);
-        if (t != a) fix(t < a ? a + len : a);
-    }
-    s.refresh(l, r);
     s.C += mv.dC; s.G += mv.dG; s.E += mv.dE;
 }
 
-static vector<vector<int>> nbSucc; // top successors by static weight among legal arcs
-static vector<vector<int>> nbPred; // top predecessors by the same weight (incoming lists)
+struct Nb { short n, v[10]; };
+static Nb nbSucc[512], nbPred[512];  // top successors (predecessors) by static weight among legal arcs
 static vector<char> nbOk;           // arc i -> j allowed by structure and windows
 // Lists of the K best arcs by S/H - 0.002 R / 1000 at quality scale H. Built at H = Hest; with
 // rcn on they are re-ranked at the current H every 2^20 arc proposals (the gain/risk trade-off
 // moves with H).
 static void rankLists(double H) {
-    nbSucc.assign(N, {}); nbPred.assign(N, {});
-    const int K = 10;
+        const int K = 10;
     vector<pair<double,int>> v;
     for (int i = 0; i < N; i++) {
         v.clear();
         for (int j = 0; j < N; j++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), j});
         int k = min((int)v.size(), K);
         partial_sort(v.begin(), v.begin() + k, v.end());
-        for (int q = 0; q < k; q++) nbSucc[i].push_back(v[q].second);
+        nbSucc[i].n = (short)k; for (int q = 0; q < k; q++) nbSucc[i].v[q] = (short)v[q].second;
     }
     for (int j = 0; j < N; j++) {
         v.clear();
         for (int i = 0; i < N; i++) if (nbOk[i * N + j]) v.push_back({-(Sm[i * N + j] / H - 0.002 * Rm[i * N + j] / 1000.0), i});
         int k = min((int)v.size(), K);
         partial_sort(v.begin(), v.begin() + k, v.end());
-        for (int q = 0; q < k; q++) nbPred[j].push_back(v[q].second);
+        nbPred[j].n = (short)k; for (int q = 0; q < k; q++) nbPred[j].v[q] = (short)v[q].second;
     }
 }
 static void buildNeighbours() {
     WKC(0, 8 * N * N);
     NW = (N + 63) / 64;
-    SRm.resize((size_t)N * N);
-    for (size_t q = 0; q < (size_t)N * N; q++) SRm[q] = (unsigned)Sm[q] << 10 | (unsigned)Rm[q];
-    rPred.assign(N, {}); rSucc.assign(N, {});
+    SRm.assign((size_t)(N + 1) * (N + 1), 0);
+    for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) SRm[i * (N + 1) + j] = (unsigned)Sm[i * N + j] << 13 | (unsigned)Rm[i * N + j] | (desc_[i][j] ? 1u << 31 : 0);
+    hasWin = false;
+    for (int i = 0; i < N; i++) hasWin |= lo0[i] > 1 || hi0[i] < N;
+    vector<vector<int>> pr(N), sc(N);
     for (int u = 0; u < N; u++) {   // u -> v is implied when another direct successor reaches v
         vector<int> su = succs[u];
         sort(su.begin(), su.end()); su.erase(unique(su.begin(), su.end()), su.end());
         for (int v : su) {
             bool red = false;
             for (int w : su) if (w != v && desc_[w][v]) { red = true; break; }
-            if (!red) { rSucc[u].push_back(v); rPred[v].push_back(u); }
+            if (!red) { sc[u].push_back(v); pr[v].push_back(u); }
         }
+    }
+    int na = 0;
+    for (int u = 0; u < N; u++) {
+        agL[u].b[0] = (unsigned short)na; for (int v : pr[u]) rAdj[na++] = (short)v;
+        agL[u].b[1] = (unsigned short)na; for (int v : sc[u]) rAdj[na++] = (short)v;
+        agL[u].b[2] = (unsigned short)na;
     }
     nbOk.assign((size_t)N * N, 0);   // i -> j can be adjacent: no path j ~> i or i ~> x ~> j, windows meet
     for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) if (j != i)
@@ -1881,13 +1915,10 @@ static void buildOpTab() {
         opTab[i] = (unsigned char)k;
     }
 }
-static int pickOp() {
+static inline int pickOp(ull r) {
     static unsigned cnt = 0;
     if ((++cnt & 65535) == 0) { adaptWeights(); buildOpTab(); }
-    if (!baseRng) return opTab[rng() >> 54];
-    double r = urand(), acc = 0;
-    for (int k = 0; k < OP_N; k++) { acc += opW[k]; if (r < acc) return k; }
-    return OP_N - 1;
+    return opTab[r >> 54];
 }
 // ---------------------------------------------------------------- directed reconnection
 // OP_RCN makes y follow x for an arc (x, y) from the neighbour lists by an orientation-preserving
@@ -1905,99 +1936,86 @@ static int pickOp() {
 static const int RCAP = 32, RGAP = 128, R3CAP = 64;   // growing segment, fixed gap (R1/R2), R3 span
 static bool rcnOn = false; static unsigned nbTick = 0;
 struct Tri { int a, m, e; };                     // exchange [a, m) and [m, e)
-static vector<Tri> rcnBuf;
-static vector<int> rcnDiff;
-static void reconCands(const State& s, int px, int py, vector<Tri>& out) {
-    out.clear();
-    const int* o = s.ord.data();
+static signed char rcnDiff[2 * RCAP + 80];
+template <class F> static inline void reconCands(const State& s, int px, int py, F out) {   // out(a, m, e) for every candidate
+    const short *o = s.ob + PAD, *wl = s.wl + PAD, *wr = s.wr + PAD;
     WKC(14, 8);
     if (py > px + 1) {
         int ga = px + 1, gb = py, gl = gb - ga;
         if (gl > RGAP) return;
         int sl[2] = {-1, -1};   // common right / left slack of the gap (capped), scanned when needed
         auto gapShift = [&](int side, int d) {   // can every gap member shift by d (side 0 right, 1 left)?
-            if (d <= MAXL) return !anyBit(&(side ? s.bL : s.bR)[(d - 1) * NW], ga, gb - 1);
+            if (d <= MAXL) return !anyBit(s.bits[(side ? MAXL : 0) + d - 1], ga, gb - 1);
             if (sl[side] < 0) {
                 int m = RCAP; WKC(14, gl);
-                for (int p = ga; p < gb && m > MAXL; p++) { int z = o[p]; m = min(m, side ? p + 1 - lo0[z] : hi0[z] - 1 - p); }
+                for (int p = ga; p < gb && m > MAXL; p++) m = min(m, side ? p - wl[p] : wr[p] - p);
                 sl[side] = m;
             }
             return d <= sl[side];
         };
         for (int k = py + 1; k <= N && k - py <= RCAP && gapShift(0, k - py); k++) {   // R1: M = [py, k) moves left by gl
-            int v = o[k - 1]; bool bad = k - gl < lo0[v];
-            for (int q : rPred[v]) { int r = s.pos[q]; bad |= r >= ga && r < gb; }
-            WKC(14, 2 + rPred[v].size());
+            bool bad = k - 1 - gl < wl[k - 1]; Adj l = rPred(o[k - 1]);
+            for (int q : l) bad |= (unsigned)(s.pos[q] - ga) < (unsigned)gl;
+            WKC(14, 2 + l.size());
             if (bad) break;
-            out.push_back({ga, gb, k});
+            out(ga, gb, k);
         }
         for (int k = px; k >= 0 && px + 1 - k <= RCAP && gapShift(1, px + 1 - k); k--) {   // R2: A = [k, px] moves right by gl
-            int u = o[k]; bool bad = k + gl + 1 > hi0[u];
-            for (int q : rSucc[u]) { int r = s.pos[q]; bad |= r >= ga && r < gb; }
-            WKC(14, 2 + rSucc[u].size());
+            bool bad = k + gl > wr[k]; Adj l = rSucc(o[k]);
+            for (int q : l) bad |= (unsigned)(s.pos[q] - ga) < (unsigned)gl;
+            WKC(14, 2 + l.size());
             if (bad) break;
-            out.push_back({k, ga, gb});
+            out(k, ga, gb);
         }
     } else if (py < px && px + 1 - py <= R3CAP) {   // R3: A = [py, k), M = [k, px], k in (py, px]
         // y stays in A and x in M for every k: their windows and direct neighbours inside the
         // span bound k first (cheap exit when nothing is left)
-        int kl = max(py + 1, py + px + 2 - hi0[o[py]]), kh = min(px, px + py + 1 - lo0[o[px]]);
-        for (int q : rSucc[o[py]]) { int r = s.pos[q]; if (r <= px) kl = max(kl, r + 1); }
-        for (int q : rPred[o[px]]) { int r = s.pos[q]; if (r >= py) kh = min(kh, r); }
-        WKC(14, 4 + rSucc[o[py]].size() + rPred[o[px]].size());
+        int kl = max(py + 1, py + px + 1 - wr[py]), kh = min(px, px + py - wl[px]);
+        for (int q : rSucc(o[py])) { int r = s.pos[q]; if (r <= px) kl = max(kl, r + 1); }
+        for (int q : rPred(o[px])) { int r = s.pos[q]; if (r >= py) kh = min(kh, r); }
+        WKC(14, 4 + rSucc(o[py]).size() + rPred(o[px]).size());
         if (kl > kh) return;
-        rcnDiff.assign(px - py + 3, 0);
+        memset(rcnDiff, 0, px - py + 3);
         auto forbid = [&](int l, int r) { l = max(l, kl); r = min(r, kh); if (l <= r) { rcnDiff[l - py]++; rcnDiff[r - py + 1]--; } };
         for (int p = py; p <= px; p++) {
-            int u = o[p], lp = p;
-            for (int q : rPred[u]) { int r = s.pos[q]; if (r >= py) lp = min(lp, r); }
-            WKC(14, 3 + rPred[u].size());
-            forbid(lp + 1, p);                                  // a pred in A, u in M
-            forbid(p + 1, p + px + 1 - hi0[u]);                 // u in A shifts right by px + 1 - k
-            forbid(p + py + 2 - lo0[u], p);                     // u in M shifts left by k - py
+            int lp = p; Adj l = rPred(o[p]);
+            for (int q : l) { int r = s.pos[q]; if (r >= py) lp = min(lp, r); }
+            WKC(14, 3 + l.size());
+            // k in [p + 1, p + px - wr[p]]: the agent at p, in A, cannot shift right by px + 1 - k;
+            // k in [p + py + 1 - wl[p], p] or [lp + 1, p]: in M it cannot shift left, or a pred is in A
+            forbid(min(lp, p + py - wl[p]) + 1, p);
+            forbid(p + 1, p + px - wr[p]);
         }
         int c = 0;
-        for (int k = py + 1; k <= kh; k++) { c += rcnDiff[k - py]; if (!c && k >= kl) out.push_back({py, k, px + 1}); }
+        for (int k = py + 1; k <= kh; k++) { c += rcnDiff[k - py]; if (!c && k >= kl) out(py, k, px + 1); }
     }
 }
-static bool proposeRecon(const State& s, Mv& mv) {
-    int x, y;
+static inline bool proposeRecon(const State& s, Mv& mv, ull r) {
+    const short* o = s.ob + PAD; const int *PO = s.po + PAD, *PW = s.pw + PAD; const unsigned* A = s.ab + PAD;
     // The arc comes from an outgoing or an incoming list, as in OP_ARC; its free endpoint is the
     // better of two random agents in a tournament on their current arc (the weaker one is cut).
-    double H = max(1.0, (double)(Qsum + s.G));
-    if (urand() < 0.5) {
-        x = irand(N);
-        int x2 = irand(N);
-        auto w = [&](int u) { int p = s.pos[u]; return p + 1 < N ? Sm[u * N + s.ord[p + 1]] / H - 2e-6 * Rm[u * N + s.ord[p + 1]] : 0.0; };
-        if (w(x2) < w(x)) x = x2;
-        if (nbSucc[x].empty()) return false;
-        y = nbSucc[x][irand(nbSucc[x].size())];
-    } else {
-        y = irand(N);
-        int y2 = irand(N);
-        auto w = [&](int u) { int p = s.pos[u]; return p > 0 ? Sm[s.ord[p - 1] * N + u] / H - 2e-6 * Rm[s.ord[p - 1] * N + u] : 0.0; };
-        if (w(y2) < w(y)) y = y2;
-        if (nbPred[y].empty()) return false;
-        x = nbPred[y][irand(nbPred[y].size())];
-    }
+    ll H0 = Qsum + s.G; double H = max(1.0, (double)H0), rw = 2e-6 * H;
+    int out = side1(r), x = pick22(r, N), y = irand(N);
+    auto w = [&](int u) { unsigned v = A[s.pos[u] + out] & SRB; return (int)(v >> 13) - rw * (int)(v & 8191); };
+    if (w(y) < w(x)) x = y;
+    const Nb& nb = (out ? nbSucc : nbPred)[x];
+    if (!nb.n) return false;
+    y = nb.v[pick21(r, nb.n)];
+    if (!out) swap(x, y);
     int px = s.pos[x], py = s.pos[y];
     if (py == px + 1) return false;
-    reconCands(s, px, py, rcnBuf);
-    const int* o = s.ord.data();
-    double best = -INFINITY;
-    WKC(14, 6 * rcnBuf.size());
-    for (const Tri& c : rcnBuf) {
-        int a = c.a, m = c.m, e = c.e;
-        ll OA = s.PO[m] - s.PO[a], WA = s.PW[m] - s.PW[a], OM = s.PO[e] - s.PO[m], WM = s.PW[e] - s.PW[m];
-        ll dC = OM * WA - OA * WM;
-        if (s.C + dC > B) continue;
-        int pa = a > 0 ? o[a - 1] : -1, nx = e < N ? o[e] : -1;
-        ll g = 0, r = 0;
-        pairAdd(pa, o[a], -1, g, r); pairAdd(o[m - 1], o[m], -1, g, r); pairAdd(o[e - 1], nx, -1, g, r);
-        pairAdd(pa, o[m], 1, g, r); pairAdd(o[e - 1], o[a], 1, g, r); pairAdd(o[m - 1], nx, 1, g, r);
-        double d = deltaLog(s.G, g, dC, r);   // the exact objective, zero-H guard included
-        if (d > best) { best = d; mv.type = 0; mv.a = m; mv.len = e - m; mv.t = a; mv.dC = dC; mv.dG = g; mv.dE = r; }
-    }
+    double best = -INFINITY, iH = H0 > 0 ? 1.0 / (double)H0 : 1e300, iB = 1.0 / (double)B; ll slack = B - s.C; int nc = 0;
+    reconCands(s, px, py, [&](int a, int m, int e) {
+        nc++;
+        ll dC = (ll)(PO[e] - PO[m]) * (PW[m] - PW[a]) - (ll)(PO[m] - PO[a]) * (PW[e] - PW[m]);
+        if (dC > slack) return;
+        Mv c; setGE(c, srq(o[a - 1], o[m]) + srq(o[e - 1], o[a]) + srq(o[m - 1], o[e]), (ull)(A[a] & SRB) + (A[m] & SRB) + (A[e] & SRB));
+        // log(1 + x) <= x: a candidate below the best by this bound cannot win
+        if ((double)c.dG * iH - (double)dC * iB - 2e-6 * (double)c.dE < best - 1e-12) return;
+        double d = deltaLog(s.G, c.dG, dC, c.dE);   // the exact objective, zero-H guard included
+        if (d > best) { best = d; mv.type = 0; mv.a = m; mv.len = e - m; mv.t = a; mv.dC = dC; mv.dG = c.dG; mv.dE = c.dE; }
+    });
+    WKC(14, 6 * nc);
     if (mv.type < 0) return false;   // no budget-feasible exchange with a finite or improving delta
     WKC(WK_LEGAL, 1);
     return true;
@@ -2014,48 +2032,50 @@ static void reconInit() {
 }
 
 // Distance 1..m on one side: 60 % local (<= 10), else uniform over the whole legal side.
-static inline int sideDist(int m) { return 1 + irand(urand() < 0.6 ? min(m, 10) : m); }
+static inline int sideDist(ull r, int m, int c = 10) { return 1 + pick21(r, pct10(r) < 614 ? min(m, c) : m); }
 // Target start for block [a, a+len) on a random side of its legal range (the other side if
 // that one is empty); -1 if the block cannot move.
-static inline int pickTarget(const State& s, int a, int len) {
-    bool left = urand() < 0.5;
+static inline __attribute__((always_inline)) int pickTarget(const State& s, int a, int len, ull r) {
+    bool left = side1(r);
     for (int side = 0; side < 2; side++, left = !left) {
-        if (left) { int m = a - leftLimit(s, a, len); if (m > 0) return a - sideDist(m); }
-        else { int m = rightLimit(s, a, len) - a; if (m > 0) return a + sideDist(m); }
+        if (left) { int m = a - leftLimit(s, a, len); if (m > 0) return a - sideDist(r, m); }
+        else { int m = rightLimit(s, a, len) - a; if (m > 0) return a + sideDist(r, m); }
     }
     return -1;
 }
 // Propose a move; returns true if structurally legal (deltas filled). Block moves draw their
 // target from the block's legal range, so they are legal by construction unless the block
 // cannot move at all.
-static bool propose(const State& s, int op, Mv& mv) {
+static inline __attribute__((always_inline)) bool propose(const State& s, int op, Mv& mv, ull r, ull q) {
     WKC(16, 6); WKC(WK_MOVE_SCAN, 8 * NW);   // second charge: work-clock share of the range scans
     mv.type = -1;
     if (N < 2) return false;
     switch (op) {
-    case OP_ADJ: { int a = irand(N - 1); return evalBlock(s, a, 1, a + 1, mv); }
+    case OP_ADJ: { int a = pick22(r, N - 1); return evalBlock(s, a, 1, a + 1, mv); }
     case OP_INS: case OP_BLK: {
-        int len = op == OP_INS ? 1 : 2 + irand(3);
+        int len = op == OP_INS ? 1 : 2 + len3(q);
         if (len >= N) return false;
-        int a = irand(N - len + 1), t = pickTarget(s, a, len);
+        int a = pick22(r, N - len + 1), t = pickTarget(s, a, len, r);
         if (t < 0) return false;
         return evalBlock(s, a, len, t, mv, true);
     }
     case OP_ARC: {
         if (rcnOn && ++nbTick >= (1u << 20)) { nbTick = 0; WKC(0, 2 * N * N); rankLists(max(1.0, (double)(Qsum + s.G))); }
         int x, y;   // try to make y follow x directly; half from outgoing, half from incoming lists
-        if (urand() < 0.5) {
-            x = irand(N);
-            if (nbSucc[x].empty()) return false;
-            y = nbSucc[x][irand(nbSucc[x].size())];
+        if (side1(r)) {
+            x = pick22(r, N);
+            const Nb& l = nbSucc[x];
+            if (!l.n) return false;
+            y = l.v[pick21(r, l.n)];
         } else {
-            y = irand(N);
-            if (nbPred[y].empty()) return false;
-            x = nbPred[y][irand(nbPred[y].size())];
+            y = pick22(r, N);
+            const Nb& l = nbPred[y];
+            if (!l.n) return false;
+            x = l.v[pick21(r, l.n)];
         }
         int px = s.pos[x], py = s.pos[y];
         if (py == px + 1) return false;
-        int len = 1 + (urand() < 0.4 ? irand(3) : 0);
+        int len = 1 + (pct10(r) < 410 ? len3(q) : 0);
         // two ways to make y follow x: move the block starting at y to right after x, or the
         // block ending at x to right before y. Legality checks are cheap, so the second is
         // tried when the first is illegal.
@@ -2067,40 +2087,42 @@ static bool propose(const State& s, int op, Mv& mv) {
             lenY = min(len, px - py); aY = py; tY = px - lenY + 1;
             lenX = min(len, px - py); aX = px - lenX + 1; tX = py;
         }
-        if (urand() < 0.5) { swap(lenY, lenX); swap(aY, aX); swap(tY, tX); }
+        if (q >> 63) { swap(lenY, lenX); swap(aY, aX); swap(tY, tX); }
         return evalBlock(s, aY, lenY, tY, mv) || evalBlock(s, aX, lenX, tX, mv);
     }
     case OP_REV: {
-        int len = 2 + irand(3);
+        int len = 2 + len3(q);
         if (len > N) return false;
-        int a = irand(N - len + 1), t = a;
-        if (urand() >= 0.3) {   // range of the unreversed block; evalRev checks the inner order
-            t = pickTarget(s, a, len);
+        int a = pick22(r, N - len + 1), t = a;
+        if (q >> 54 >= 307) {   // range of the unreversed block; evalRev checks the inner order
+            t = pickTarget(s, a, len, r);
             if (t < 0) t = a;
         }
         return evalRev(s, a, len, t, mv, true);
     }
-    case OP_RCN: return proposeRecon(s, mv);
+    case OP_RCN: return proposeRecon(s, mv, r);
     case OP_SWP: {
         if (N < 3) return false;
-        const int* o = s.ord.data();
-        if (urand() < 0.5) {   // x = o[i] goes right to j: j < first direct successor, window
-            int i = irand(N - 2), x = o[i], R = min(N - 1, hi0[x] - 1);
-            for (int q : rSucc[x]) R = min(R, s.pos[q] - 1);
+        const short* o = s.ob + PAD;
+        if (side1(r)) {   // x = o[i] goes right to j: j < first direct successor, window
+            int i = pick22(r, N - 2), x = o[i], R = s.wr[PAD + i];
+            for (int z : rSucc(x)) R = min(R, s.pos[z] - 1);
             int m = R - i - 1;   // j in [i+2, R]
             if (m <= 0) return false;
-            return evalSwap(s, i, i + 1 + irand(urand() < 0.6 ? min(m, 12) : m), mv, 1);
+            return evalSwap(s, i, i + 1 + sideDist(r, m, 12), mv, 1);
         } else {               // y = o[j] goes left to i: i > last direct predecessor, window
-            int j = 2 + irand(N - 2), y = o[j], L = max(0, lo0[y] - 1);
-            for (int q : rPred[y]) L = max(L, s.pos[q] + 1);
+            int j = 2 + pick22(r, N - 2), y = o[j], L = s.wl[PAD + j];
+            for (int z : rPred(y)) L = max(L, s.pos[z] + 1);
             int m = j - 1 - L;   // i in [L, j-2]
             if (m <= 0) return false;
-            return evalSwap(s, j - 1 - (1 + irand(urand() < 0.6 ? min(m, 12) : m)), j, mv, 2);
+            return evalSwap(s, j - 1 - sideDist(r, m, 12), j, mv, 2);
         }
     }
     }
     return false;
 }
+
+static __attribute__((noinline)) bool propose(const State& s, int op, Mv& mv) { ull r = rng(), q = rng(); return propose(s, op, mv, r, q); }
 
 // ---------------------------------------------------------------- incumbent
 static vector<int> bestOrd; static Key bestKey{-1, -1e300}; static bool haveBest = false;
@@ -2109,12 +2131,12 @@ static ll nPromote = 0;
 static bool promote(const State& s) {
     Key k = keyOf(s.G, s.C, s.E);
     if (haveBest && !better(k, bestKey)) return false;
-    Eval e = evaluate(s.ord);  // full independent verification
+    Eval e = evaluate(s.ord());  // full independent verification
     if (!e.structOk || e.cost > B || e.cost != s.C || e.G != s.G || e.E != s.E) {
         fprintf(stderr, "promote: verification mismatch (%s) -- rejected\n", e.why);
         return false;
     }
-    bestOrd = s.ord; bestKey = k; haveBest = true; tBest = elapsed(); nPromote++;
+    bestOrd = s.ord(); bestKey = k; haveBest = true; tBest = elapsed(); nPromote++;
     if (tFirstFeasible < 0) tFirstFeasible = tBest;
     return true;
 }
@@ -2125,13 +2147,13 @@ static bool costRepair(State& s, double tEnd) {
     State ref = s; ll it = 0; int stall = 0; const int STALL = max(3000, 40 * N);
     while (s.C > B) {
         if ((++it & 255) == 0 && elapsed() > tEnd) break;
-        Mv mv; int op = pickOp();
+        Mv mv; ull r = rng(), q = rng(); int op = pickOp(r);
         if (op == OP_ARC || op == OP_RCN) op = OP_INS;
-        if (propose(s, op, mv) && mv.dC < 0) { applyMove(s, mv); stall = 0; }
+        if (propose(s, op, mv, r, q) && mv.dC < 0) { applyMove(s, mv); stall = 0; }
         else if (++stall > STALL) {
             if (s.C <= ref.C) ref = s; else s = ref;
             int k = 2 + irand(5);
-            for (int q = 0; q < k; q++) { Mv m2; if (propose(s, irand(2) ? OP_INS : OP_BLK, m2)) applyMove(s, m2); }
+            for (int z = 0; z < k; z++) { Mv m2; if (propose(s, irand(2) ? OP_INS : OP_BLK, m2)) applyMove(s, m2); }
             stall = 0;
         }
     }
@@ -2147,8 +2169,8 @@ static int descend(State& s, double tEnd, int stallLimit) {
     int stall = 0; int nimp = 0;
     while (stall < stallLimit) {
         if ((++ITER & 255) == 0 && elapsed() > tEnd) break;
-        int op = pickOp(); Mv mv; ST.att[op]++;
-        if (!propose(s, op, mv) || !movFeasible(s, mv)) { stall++; continue; }
+        ull r = rng(), q = rng(); int op = pickOp(r); Mv mv; ST.att[op]++;
+        if (!propose(s, op, mv, r, q) || !movFeasible(s, mv)) { stall++; continue; }
         ST.leg[op]++;
         double d = deltaLog(s.G, mv.dG, mv.dC, mv.dE);
         if (d > 0) { applyMove(s, mv); ST.acc[op]++; ST.imp[op]++; stall = 0; nimp++; }
@@ -2166,7 +2188,7 @@ static void runPD(State cur, double tEnd) {
     while (elapsed() < tEnd) {
         int k = pdKickMin + irand(pdKickMax - pdKickMin + 1);
         for (int q = 0; q < k; q++) {
-            int op = pickOp(); Mv mv;
+            int op = pickOp(rng()); Mv mv;
             for (int tries = 0; tries < 20; tries++) {
                 if (propose(cur, op, mv) && movFeasible(cur, mv)) { applyMove(cur, mv); break; }
             }
@@ -2191,9 +2213,9 @@ static int driftOn = -1; static double driftD = 0;  // diagnostics: -1 no probe,
 static void runSA(State cur, double tEnd, double t1frac) {
     // calibration: sample strictly worsening, legal, budget-feasible, finite moves
     vector<double> w;
-    for (int q = 0; q < 4000 && (int)w.size() < 400; q++) {
-        Mv mv; int op = pickOp();
-        if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
+    for (int it = 0; it < 4000 && (int)w.size() < 400; it++) {
+        Mv mv; ull r = rng(), q = rng(); int op = pickOp(r);
+        if (!propose(cur, op, mv, r, q) || !movFeasible(cur, mv)) continue;
         double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE);
         if (d < 0 && isfinite(d)) w.push_back(-d);
     }
@@ -2205,10 +2227,13 @@ static void runSA(State cur, double tEnd, double t1frac) {
     T0g = m / log(2.0); T1g = T0g * t1frac;
     double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
     bool probe = !envFlag("ANNEAL_NODRIFT");
-    Key kcur = keyOf(cur.G, cur.C, cur.E);
     promote(cur);
+    const double iB = 1.0 / (double)B; double iH = Qsum + cur.G > 0 ? 1.0 / (double)(Qsum + cur.G) : 1e300, iHb = 0;
+    ll Hb = 0, Cb = 0, Eb = 0;
+    auto setBest = [&] { Hb = Qsum + cur.G; Cb = cur.C; Eb = cur.E; iHb = Hb > 0 ? 1.0 / (double)Hb : 0; };
+    setBest();
     while (true) {
-        if ((++ITER & 255) == 0) {
+        if ((++ITER & 511) == 0) {
             double now = elapsed();
             if (now > tEnd) break;
             double fr = (now - t0) / max(1e-9, tEnd - t0);
@@ -2220,19 +2245,24 @@ static void runSA(State cur, double tEnd, double t1frac) {
             }
             lam = driftOn == 1 && fr < DRIFT_END ? (DRIFT_M0 - 1) * (1 - fr / DRIFT_END) / (double)B : 0.0;
         }
-        int op = pickOp(); Mv mv; ST.att[op]++;
-        if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
-        ST.leg[op]++;
-        double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE), da = d - lam * (double)mv.dC;
-        if (da < 0) WKC(WK_EXP, 1);
-        // exp(-30) ~ 1e-13: such moves are rejected without a draw
-        bool acc = da >= 0 || (baseRng ? da > -INFINITY && urand() < exp(da / T) : da > -30 * T && urand() < fexp(da / T));
-        if (!acc) continue;
+        ull r = rng(), q = rng(); int op = pickOp(r); Mv mv; ST.att[op]++;
+        double thr = -T * expVar(q);
+        if (!propose(cur, op, mv, r, q)) continue;
+        // da = log1p(x) + y is compared with the threshold through x - x^2 <= log1p(x) <= x (x > -0.5);
+        // the exact value is only needed between the bounds
+        double x = (double)mv.dG * iH, y = -(iB + lam) * (double)mv.dC - 2e-6 * (double)mv.dE, up = x + y;
+        bool fea = movFeasible(cur, mv); ST.leg[op] += fea;
+        if (!fea | (up <= thr)) continue;
+        if (!(x > -0.5 && up - x * x > thr) && !(deltaLog(cur.G, mv.dG, mv.dC, mv.dE) - lam * (double)mv.dC > thr)) continue;
+        up += lam * (double)mv.dC;
+        bool imp = up > 0 && ((x > -0.5 && up - x * x > 0) || deltaLog(cur.G, mv.dG, mv.dC, mv.dE) > 0);
         applyMove(cur, mv); ST.acc[op]++;
-        if (d > 0) ST.imp[op]++;
-        if (d > 0) {
-            kcur = keyOf(cur.G, cur.C, cur.E);
-            if (better(kcur, bestKey)) promote(cur);
+        ll H = Qsum + cur.G; iH = H > 0 ? 1.0 / (double)H : 1e300;
+        if (imp) {
+            ST.imp[op]++;
+            // log H <= log Hb + (H - Hb) / Hb: skip the exact key when even this is below the incumbent
+            if (Hb > 0 && (double)(H - Hb) * iHb - (double)(cur.C - Cb) * iB - 2e-6 * (double)(cur.E - Eb) < -1e-12) continue;
+            if (better(keyOf(cur.G, cur.C, cur.E), bestKey) && promote(cur)) setBest();
         }
     }
     if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d\n", driftD, driftOn);
@@ -2253,7 +2283,7 @@ static void selfTest(const vector<int>& start) {
         if (mv.type == 0 && (mv.t == mv.a || mv.t < 0 || mv.t + mv.len > N || mv.a < 0 || mv.a + mv.len > N)) continue;
         if (mv.type == 1 && (mv.t < mv.a + 2 || mv.t >= N)) continue;
         if (mv.type == 2 && (mv.len < 2 || mv.t < 0 || mv.t + mv.len > N || mv.a < 0 || mv.a + mv.len > N)) continue;
-        vector<int> o2 = s.ord; applyRaw(o2, mv);
+        vector<int> o2 = s.ord(); applyRaw(o2, mv);
         Eval e = evaluate(o2);
         if (lg) {
             nLegal++; byop[op]++;
@@ -2273,7 +2303,7 @@ static void selfTest(const vector<int>& start) {
     // leftLimit/rightLimit, and the incrementally maintained state against a fresh one
     ll nCmp = 0, nCmpLegal = 0, badCmp = 0, badRange = 0, badState = 0;
     auto check = [&](bool lg, const Mv& m) -> bool {   // true if the fast verdict and deltas are right
-        vector<int> o2 = s.ord; applyRaw(o2, m);
+        vector<int> o2 = s.ord(); applyRaw(o2, m);
         Eval e = evaluate(o2);
         nCmp++; nCmpLegal += e.structOk;
         return lg == e.structOk && (!lg || (e.cost == s.C + m.dC && e.G == s.G + m.dG && e.E == s.E + m.dE));
@@ -2289,15 +2319,15 @@ static void selfTest(const vector<int>& start) {
             int L = leftLimit(s, a, len), R = rightLimit(s, a, len);
             for (int u = 0; u + len <= N; u++) if (u != a) {
                 Mv m3; m3.type = 0; m3.a = a; m3.len = len; m3.t = u;
-                vector<int> o2 = s.ord; applyRaw(o2, m3);
+                vector<int> o2 = s.ord(); applyRaw(o2, m3);
                 if (evaluate(o2).structOk != (u >= L && u <= R)) { if (badRange < 5) fprintf(stderr, "RANGE-MISMATCH a=%d len=%d t=%d L=%d R=%d\n", a, len, u, L, R); badRange++; }
             }
         }
         Mv mv;
         if (propose(s, irand(OP_N), mv)) applyMove(s, mv);
         if (it % 1000 == 0) {
-            State f; f.init(s.ord);
-            if (f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.ar != s.ar || f.C != s.C || f.G != s.G || f.E != s.E) badState++;
+            State f; f.init(s.ord());
+            if (memcmp(&f, &s, sizeof f)) badState++;
         }
     }
     fprintf(stderr, "selftest-fast N=%d checked=%lld (legal %lld) mismatch=%lld range_mismatch=%lld state_mismatch=%lld\n", N, nCmp, nCmpLegal, badCmp, badRange, badState);
@@ -2307,12 +2337,12 @@ static void selfTest(const vector<int>& start) {
     for (int it = 0; it < 20000 && N >= 3; it++) {
         B = max(B0, s.C);   // the start order may be over budget; rcn only proposes C <= B
         int x = irand(N), y = irand(N);
-        if (it % 4 == 0) { x = s.ord[irand(N)]; y = s.ord[min(N - 1, s.pos[x] + 2 + irand(4))]; }
-        if (it % 4 == 1) { y = s.ord[irand(N)]; x = s.ord[min(N - 1, s.pos[y] + irand(3 * RCAP))]; }
+        if (it % 4 == 0) { x = s.ob[PAD + irand(N)]; y = s.ob[PAD + min(N - 1, s.pos[x] + 2 + irand(4))]; }
+        if (it % 4 == 1) { y = s.ob[PAD + irand(N)]; x = s.ob[PAD + min(N - 1, s.pos[y] + irand(3 * RCAP))]; }
         int px = s.pos[x], py = s.pos[y];
         if (x == y || py == px + 1) continue;
-        vector<Tri> got, brute; reconCands(s, px, py, got);
-        auto legal = [&](int a, int m, int e) { vector<int> o2 = s.ord; rotate(o2.begin() + a, o2.begin() + m, o2.begin() + e); return evaluate(o2).structOk; };
+        vector<Tri> got, brute; reconCands(s, px, py, [&](int a, int m, int e) { got.push_back({a, m, e}); });
+        auto legal = [&](int a, int m, int e) { vector<int> o2 = s.ord(); rotate(o2.begin() + a, o2.begin() + m, o2.begin() + e); return evaluate(o2).structOk; };
         if (py > px + 1 && py - px - 1 <= RGAP) {
             for (int k = py + 1; k <= min(N, py + RCAP); k++) if (legal(px + 1, py, k)) brute.push_back({px + 1, py, k});
             for (int k = px; k >= max(0, px + 1 - RCAP); k--) if (legal(k, px + 1, py)) brute.push_back({k, px + 1, py});
@@ -2325,10 +2355,10 @@ static void selfTest(const vector<int>& start) {
         for (auto& t : brute) Bt.insert(key(t));
         rTot += Bt.size();
         for (auto& t : Bt) if (!G.count(t)) rMiss++;
-        for (auto& t : G) if (!Bt.count(t)) { if (rFalse < 3) { vector<int> o2 = s.ord; rotate(o2.begin() + get<0>(t), o2.begin() + get<1>(t), o2.begin() + get<2>(t)); fprintf(stderr, "RCN-FALSE px=%d py=%d a=%d m=%d e=%d why=%s\n", px, py, get<0>(t), get<1>(t), get<2>(t), evaluate(o2).why); } rFalse++; }
+        for (auto& t : G) if (!Bt.count(t)) { if (rFalse < 3) { vector<int> o2 = s.ord(); rotate(o2.begin() + get<0>(t), o2.begin() + get<1>(t), o2.begin() + get<2>(t)); fprintf(stderr, "RCN-FALSE px=%d py=%d a=%d m=%d e=%d why=%s\n", px, py, get<0>(t), get<1>(t), get<2>(t), evaluate(o2).why); } rFalse++; }
         Mv m;
         if (propose(s, OP_RCN, m)) {
-            vector<int> o2 = s.ord; applyRaw(o2, m);
+            vector<int> o2 = s.ord(); applyRaw(o2, m);
             Eval e = evaluate(o2); rMoves++;
             if (!e.structOk || e.cost != s.C + m.dC || e.G != s.G + m.dG || e.E != s.E + m.dE || e.cost > B) rDelta++;
             else if (urand() < 0.3) applyMove(s, m);
@@ -2336,7 +2366,7 @@ static void selfTest(const vector<int>& start) {
         if (propose(s, irand(OP_N), m)) applyMove(s, m);
     }
     B = B0;
-    { State f; f.init(s.ord); if (f.ar != s.ar || f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.C != s.C || f.G != s.G || f.E != s.E) badState++; }
+    { State f; f.init(s.ord()); if (memcmp(&f, &s, sizeof f)) badState++; }
     fprintf(stderr, "selftest-rcn N=%d cands=%lld missing=%lld false_legal=%lld moves=%lld move_mismatch=%lld state_mismatch=%lld\n", N, rTot, rMiss, rFalse, rMoves, rDelta, badState);
 }
 
@@ -2355,7 +2385,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
     const char* ev;
     string mode = DEFAULT_MODE; if ((ev = getenv("ANNEAL_MODE"))) mode = ev;
     ull seed = 20260; if ((ev = getenv("MERGED_SEED"))) seed = strtoull(ev, nullptr, 10);
-    rng.seed(seed); baseRng = envFlag("AN_BASERNG");
+    rng.seed(seed); for (int i = 0; i < 258; i++) lnTab[i] = -log(1 - i / 512.0);
     bool structOK = buildStructure();
     vector<int> edf;
     if (structOK) { vector<char> pl(N, 0); structOK = edfComplete(pl, 0, &edf); }
@@ -2402,7 +2432,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
         if (costRepair(s, slice)) { startS = s; haveStart = true; }
         if (s.C < cheapest.C) cheapest = s;
     }
-    if (!haveStart) { res.ord = cheapest.ord; return res; }
+    if (!haveStart) { res.ord = cheapest.ord(); return res; }
     promote(startS);
     res.tStart2 = elapsed();
     if (mode == "pd") runPD(startS, TL);
