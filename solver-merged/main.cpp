@@ -40,6 +40,8 @@
 //   FB_CGFB=0         no fixpoint-rule fallback construction after the exact-Sidney one (ablation)
 //   FB_RESTART=<digits> target rules cycled by the cost ILS's noisy restarts (default 20; 2 = exact only)
 //   FB_VNS=0          baseline ILS kicks instead of the adaptive kick schedule (ablation)
+//   FB_CSA=0          no cost-annealing stints between ILS rounds (ablation)
+//   FB_CSAT=<hot>/<cold>/<first at s>/<stint s>/<gap s>  cost-annealing schedule (test knob)
 //   FB_TRACE=1|2, FB_STATS=1  front-end trace / one-line statistics on stderr
 //   FB_COSTMIN=1      benchmark probe: run the front end to its cutoff without stopping at
 //                     feasibility, print the cheapest cost reached, exit (no order printed)
@@ -888,6 +890,71 @@ static void costRepair(Sol& s, double deadline) {
     }
 }
 
+// Cost-only simulated annealing from the cheapest order: single inserts and exchanges at any
+// distance, legal for windows and precedence at every step. Kicks plus repair stay below cost
+// barriers of about 1 % of B; this crosses them (tight windows make slots scarce, and an order
+// then has to pay for an early slot before the agents that need it move in). Returns at the
+// first order within budget. Otherwise the best order of the walk's cold half is repaired, even if it
+// costs more than the cheapest one: it is a new basin, and repair often takes it below.
+static int g_csa = 1;    // FB_CSA=0: no cost annealing
+static double g_csaAt = 1, g_csaLen = 0.8, g_csaGap = 0.2;  // ILS seconds before the first stint, stint, ILS between
+static double g_csaHot = 0.4, g_csaCold = 0.004;  // temperatures, in units of (cost of all pairs) / N
+static void costAnneal(double deadline, double cutoff) {
+    double t0 = elapsed(), span = deadline - t0;
+    if (N < 3 || span < 0.02) return;
+    vector<int> p = cheapest.p, bp = p;
+    ll C = cheapest.C, bc = C, fix = 0;
+    for (int i = 0; i < N; ++i) fix += L0 * W[i] + PO[i] * O[i];
+    double unit = (double)max<ll>(1, C - fix) / N, T = unit * g_csaHot;
+    ull steps = 0; bool cold = false;
+    for (ull it = 0;; ++it) {
+        if ((it & 1023) == 0) {
+            WKC(WK_MOVE_SCAN, 110 * 1024 + 14 * steps); steps = 0;
+            double x = (elapsed() - t0) / span;
+            if (x >= 1) break;
+            if (x > 0.5 && !cold) { cold = true; bc = LLONG_MAX; }
+            T = unit * g_csaHot * pow(g_csaCold / g_csaHot, x);
+        }
+        ull z = rng();
+        int i = (int)(((z & 0xffffffffULL) * (ull)N) >> 32), op = (int)(z >> 32) & 3, md = (int)(z >> 34) & 3;
+        int d = 1 + (int)(((z >> 36) * (ull)(md == 0 ? N : md == 1 ? min(N, 40) : min(N, 10))) >> 28), j = i + d;
+        if (j >= N) continue;
+        int a = p[i], b = p[j], k;
+        ll so = 0, sw = 0, dC;
+        if (op <= 1) {           // exchange a and b, everyone between keeps their slot
+            if (j > hi[a] || i < lo[b] || des[a][b]) continue;
+            for (k = i + 1; k < j && !des[a][p[k]] && !des[p[k]][b]; ++k) { so += O[p[k]]; sw += W[p[k]]; }
+            steps += k - i;
+            if (k < j) continue;
+            dC = W[a] * so - O[a] * sw + O[b] * sw - W[b] * so + O[b] * W[a] - O[a] * W[b];
+        } else if (op == 2) {    // a moves right to slot j
+            if (j > hi[a]) continue;
+            for (k = i + 1; k <= j && !des[a][p[k]] && k - 1 >= lo[p[k]]; ++k) { so += O[p[k]]; sw += W[p[k]]; }
+            steps += k - i;
+            if (k <= j) continue;
+            dC = W[a] * so - O[a] * sw;
+        } else {                 // b moves left to slot i
+            if (i < lo[b]) continue;
+            for (k = j - 1; k >= i && !des[p[k]][b] && k + 1 <= hi[p[k]]; --k) { so += O[p[k]]; sw += W[p[k]]; }
+            steps += j - k;
+            if (k >= i) continue;
+            dC = O[b] * sw - W[b] * so;
+        }
+        if (dC > 0 && (double)(rng() >> 11) * 0x1p-53 >= exp(-(double)dC / T)) continue;
+        if (op <= 1) swap(p[i], p[j]);
+        else if (op == 2) rotate(p.begin() + i, p.begin() + i + 1, p.begin() + j + 1);
+        else rotate(p.begin() + i, p.begin() + j, p.begin() + j + 1);
+        C += dC;
+        if (C < bc) {
+            bc = C; bp = p;
+            if (C <= Bud) break;
+        }
+    }
+    if (g_trace) fprintf(stderr, "TRACE t=%.4f cost-anneal %.3fs best=%+.5f%%\n", elapsed(), elapsed() - t0, 100.0 * (bc - Bud) / Bud);
+    tryOrder(bp, "cost-anneal");
+    if (!best.has) { Sol s; s.load(bp); costRepair(s, cutoff); }
+}
+
 // Random legal kick (ignores cost) used by the cost ILS.
 static bool randomMove(Sol& s, int maxDist) {
     int L = 1 + (int)(rng() % 3);
@@ -1089,6 +1156,8 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     if (envFlag("FB_COSTMIN")) g_costmin = g_stats = 1;
     if (const char* e = getenv("FB_CG")) g_cgMode = atoi(e);
     if (const char* e = getenv("FB_VNS")) g_vns = atoi(e);
+    if (const char* e = getenv("FB_CSA")) g_csa = atoi(e);
+    if (const char* e = getenv("FB_CSAT")) sscanf(e, "%lf/%lf/%lf/%lf/%lf", &g_csaHot, &g_csaCold, &g_csaAt, &g_csaLen, &g_csaGap);
     if (const char* e = getenv("FB_CGFB")) g_cgFallback = atoi(e);
     if (const char* e = getenv("FB_RESTART")) g_restartRules = e;
     if (!instanceLoaded) loadInstance();
@@ -1182,7 +1251,15 @@ static FbResult run(chrono::steady_clock::time_point start, double cutoff) {
     // a new cheapest order. In the baseline loop (FB_VNS=0) 93-99 % of rounds on the stuck
     // ultratight instances returned to the incumbent (experiments/advanced-feasibility/REPORT.md).
     int vnsK = 2;
+    double tCsa = tIls0 + g_csaAt;  // next cost-annealing stint
     while (!best.has && elapsed() < cutoff && cheapest.has) {
+        if (g_csa && elapsed() >= tCsa) {
+            ll c0 = cheapest.C;
+            costAnneal(min(cutoff, elapsed() + g_csaLen), cutoff);
+            tCsa = elapsed() + g_csaGap;
+            if (cheapest.C < c0) vnsK = 2;
+            continue;
+        }
         Sol t; t.load(cheapest.p);
         int kicks = g_vns ? vnsK + (int)(rng() % 3) : 2 + (int)(rng() % (3 + ilsRound % 6));
         for (int q = 0; q < kicks; ++q) randomMove(t, 1 + (int)(rng() % max(1, N / 4)));
