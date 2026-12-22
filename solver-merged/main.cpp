@@ -1418,8 +1418,34 @@ static bool edfComplete(const vector<char>& placed, int k, vector<int>* out) {
 }
 
 // Greedy constructor guarded by the EDF prefix oracle. key(x, prev, remainingO, remainingW)
-static mt19937_64 rng(20260);
+// xoshiro256** (a fraction of mt19937_64's cost per draw); AN_BASERNG=1 restores mt19937_64, the
+// linear operator pick and the exact acceptance test, i.e. the random stream of 3e2f4bb (ablation).
+static bool baseRng = false;
+struct Rng {
+    ull x[4] = {1, 2, 3, 4}; mt19937_64 m;
+    void seed(ull v) {
+        m.seed(v);
+        for (ull& w : x) { v += 0x9e3779b97f4a7c15ULL; ull z = v; z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL; z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL; w = z ^ (z >> 31); }
+    }
+    static ull rotl(ull v, int k) { return (v << k) | (v >> (64 - k)); }
+    ull operator()() {
+        if (baseRng) return m();
+        ull r = rotl(x[1] * 5, 7) * 9, t = x[1] << 17;
+        x[2] ^= x[0]; x[3] ^= x[1]; x[1] ^= x[2]; x[0] ^= x[3]; x[2] ^= t; x[3] = rotl(x[3], 45);
+        return r;
+    }
+};
+static Rng rng;
 static inline double urand() { return (rng() >> 11) * (1.0 / 9007199254740992.0); }
+// exp(x) for -30 <= x <= 0 (SA acceptance only): 2^k * poly(2^f), relative error < 2e-6
+static inline double fexp(double x) {
+    double y = x * 1.4426950408889634;
+    int k = (int)y; if (k > y) k--;
+    double f = y - k, p = 1 + f * (0.6931471805599453 + f * (0.2402265069591007 + f * (0.0555041086648216 + f * (0.0096181291076285
+                 + f * (0.0013333558146428 + f * (0.0001540353039338 + f * 0.0000152527338040))))));
+    ull b = (ull)(k + 1023) << 52; double t; memcpy(&t, &b, 8);
+    return p * t;
+}
 static inline int irand(int n) { return (int)(((rng() >> 32) * (ull)n) >> 32); }  // multiply-shift: no division
 
 static double Hest = 1;
@@ -1530,17 +1556,26 @@ static bool greedyConstruct(int variant, double noise, vector<int>& ord, double 
 // the range of positions it touches. No operator proposes blocks longer than MAXL.
 static const int MAXL = 4;
 static int NW = 1;                          // 64-bit words per position bitset
+// Gain and risk of a pair packed into 32 bits (S << 10 | R; S <= 100000 and R <= 1000 thousandths),
+// so the N*N table is half the size. The pairs of the current order are also cached per position.
+static vector<unsigned> SRm;
+static inline void qAdd(unsigned q, int sg, ll& g, ll& e) { g += sg * (ll)(q >> 10); e += sg * (ll)(q & 1023); }
+static inline unsigned srq(int u, int v) { return (u < 0 || v < 0) ? 0u : SRm[u * N + v]; }
+static inline void pairAdd(int u, int v, int sg, ll& g, ll& e) { if (u >= 0 && v >= 0) qAdd(SRm[u * N + v], sg, g, e); }
 static vector<vector<int>> rPred, rSucc;    // transitive reduction of the precedence DAG
 struct State {
     vector<int> ord, pos;
     vector<ll> PO, PW;                      // PO[k] = sum of O over ord[0..k)
     vector<ull> bR, bL;                     // layer k-1, bit p: agent at p cannot shift right/left by k
+    vector<unsigned> ar;                    // ar[k] = packed pair (ord[k-1], ord[k]); ar[0] = ar[N] = 0
     ll C = 0, G = 0, E = 0;
     void init(const vector<int>& o) {
         WKC(6, N);
         ord = o; pos.assign(N, 0);
         PO.assign(N + 1, 0); PW.assign(N + 1, 0);
         bR.assign((size_t)MAXL * NW, 0); bL.assign((size_t)MAXL * NW, 0);
+        ar.assign(N + 1, 0);
+        for (int k = 1; k < N; k++) ar[k] = SRm[ord[k - 1] * N + ord[k]];
         refresh(0, N - 1);
         Eval e = evaluate(ord); C = e.cost; G = e.G; E = e.E;
     }
@@ -1552,8 +1587,10 @@ struct State {
                 int x = ord[k];
                 pos[x] = k;
                 PO[k + 1] = PO[k] + O[x]; PW[k + 1] = PW[k] + W[x];
-                int sR = hi0[x] - (k + 1), sL = (k + 1) - lo0[x], b = k & 63;
-                for (int q = 0; q < MAXL; q++) { accR[q] |= (ull)(sR <= q) << b; accL[q] |= (ull)(sL <= q) << b; }
+                int sR = hi0[x] - (k + 1), sL = (k + 1) - lo0[x];
+                ull bit = 1ULL << (k & 63);
+                if (sR < MAXL) for (int q = max(sR, 0); q < MAXL; q++) accR[q] |= bit;
+                if (sL < MAXL) for (int q = max(sL, 0); q < MAXL; q++) accL[q] |= bit;
             }
             ull m = (~0ULL >> (63 - (k1 & 63))) & (~0ULL << (k0 & 63));
             for (int q = 0; q < MAXL; q++) {
@@ -1598,14 +1635,6 @@ static const char* OPNAME[OP_N] = {"adj", "ins", "blk", "arc", "swp", "rev", "rc
 // type 0: block (a,len) -> start t; type 1: swap(a,t); type 2: block (a,len) -> start t, reversed
 struct Mv { int type; int a, len, t; ll dC, dG, dE; };
 
-// gain and risk matrices interleaved, so that one pair costs one cache line
-struct SRp { int s, r; };
-static vector<SRp> SRm;
-static inline void pairAdd(int u, int v, int sg, ll& g, ll& e) {
-    if (u < 0 || v < 0) return;
-    const SRp& q = SRm[u * N + v];
-    g += sg * q.s; e += sg * q.r;
-}
 // ---- fast versions: O(len * deg + N/64) legality, O(1) cost delta from prefix sums
 // Exterior constraints of block [a, a+len) placed at start t (t != a): precedence with direct
 // neighbours outside the block and the windows of the agents it jumps over.
@@ -1646,7 +1675,8 @@ static bool evalBlock(const State& s, int a, int len, int t, Mv& mv, bool truste
     if (t < a) { c = t > 0 ? o[t - 1] : -1; d = o[t]; }
     else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
     ll g = 0, e = 0;
-    pairAdd(prv, a0, -1, g, e); pairAdd(ae, nxt, -1, g, e); pairAdd(prv, nxt, 1, g, e); pairAdd(c, d, -1, g, e); pairAdd(c, a0, 1, g, e); pairAdd(ae, d, 1, g, e);
+    qAdd(s.ar[a], -1, g, e); qAdd(s.ar[a + len], -1, g, e); qAdd(s.ar[t < a ? t : t + len], -1, g, e);
+    pairAdd(prv, nxt, 1, g, e); pairAdd(c, a0, 1, g, e); pairAdd(ae, d, 1, g, e);
     mv.dG = g; mv.dE = e;
     WKC(WK_LEGAL, 1);
     return true;
@@ -1667,7 +1697,7 @@ static bool evalSwap(const State& s, int i, int j, Mv& mv, int known = 0) {
     mv.dC = sO * W[x] - O[x] * sW + O[y] * sW - sO * W[y] + O[y] * W[x] - O[x] * W[y];
     int p = i > 0 ? o[i - 1] : -1, n1 = o[i + 1], p2 = o[j - 1], n2 = j + 1 < N ? o[j + 1] : -1;
     ll g = 0, e = 0;
-    pairAdd(p, x, -1, g, e); pairAdd(x, n1, -1, g, e); pairAdd(p2, y, -1, g, e); pairAdd(y, n2, -1, g, e); pairAdd(p, y, 1, g, e); pairAdd(y, n1, 1, g, e); pairAdd(p2, x, 1, g, e); pairAdd(x, n2, 1, g, e);
+    qAdd(s.ar[i], -1, g, e); qAdd(s.ar[i + 1], -1, g, e); qAdd(s.ar[j], -1, g, e); qAdd(s.ar[j + 1], -1, g, e); pairAdd(p, y, 1, g, e); pairAdd(y, n1, 1, g, e); pairAdd(p2, x, 1, g, e); pairAdd(x, n2, 1, g, e);
     mv.dG = g; mv.dE = e;
     WKC(WK_LEGAL, 1);
     return true;
@@ -1693,21 +1723,22 @@ static bool evalRev(const State& s, int a, int len, int t, Mv& mv, bool trusted 
     if (t != a && !trusted && !blockExteriorOk(s, a, len, t)) return false;
     for (int k = 0; k + 1 < len; k++) {
         int u = o[a + k], v = o[a + k + 1];
-        pairAdd(v, u, 1, gInt, eInt); pairAdd(u, v, -1, gInt, eInt);
+        pairAdd(v, u, 1, gInt, eInt); qAdd(s.ar[a + k + 1], -1, gInt, eInt);
     }
     mv.dC = (t != a ? blockDC(s, a, len, t) : 0) + dInt;
     int prv = a > 0 ? o[a - 1] : -1, nxt = a + len < N ? o[a + len] : -1;
     int a0 = o[a], ae = o[a + len - 1];
     if (t == a) {
         ll g = 0, e = 0;
-        pairAdd(prv, a0, -1, g, e); pairAdd(ae, nxt, -1, g, e); pairAdd(prv, ae, 1, g, e); pairAdd(a0, nxt, 1, g, e);
+        qAdd(s.ar[a], -1, g, e); qAdd(s.ar[a + len], -1, g, e); pairAdd(prv, ae, 1, g, e); pairAdd(a0, nxt, 1, g, e);
         mv.dG = g + gInt; mv.dE = e + eInt;
     } else {
         int c, d;
         if (t < a) { c = t > 0 ? o[t - 1] : -1; d = o[t]; }
         else { c = o[t + len - 1]; d = t + len < N ? o[t + len] : -1; }
         ll g = 0, e = 0;
-        pairAdd(prv, a0, -1, g, e); pairAdd(ae, nxt, -1, g, e); pairAdd(prv, nxt, 1, g, e); pairAdd(c, d, -1, g, e); pairAdd(c, ae, 1, g, e); pairAdd(a0, d, 1, g, e);
+        qAdd(s.ar[a], -1, g, e); qAdd(s.ar[a + len], -1, g, e); qAdd(s.ar[t < a ? t : t + len], -1, g, e);
+        pairAdd(prv, nxt, 1, g, e); pairAdd(c, ae, 1, g, e); pairAdd(a0, d, 1, g, e);
         mv.dG = g + gInt; mv.dE = e + eInt;
     }
     WKC(WK_LEGAL, 1);
@@ -1747,9 +1778,28 @@ static void applyRaw(vector<int>& ord, const Mv& mv) {
 static void applyMove(State& s, const Mv& mv) {
     WKC(15, mv.type == 1 ? 4 : 2 * (abs(mv.t - mv.a) + mv.len));
     applyRaw(s.ord, mv);
-    int l, r;
-    if (mv.type == 1) { l = mv.a; r = mv.t; }
-    else { l = min(mv.a, mv.t); r = max(mv.a, mv.t) + mv.len - 1; }
+    const int* o = s.ord.data(); unsigned* A = s.ar.data();
+    auto fix = [&](int k) { if (k > 0 && k < N) A[k] = SRm[o[k - 1] * N + o[k]]; };
+    int l, r, a = mv.a, t = mv.t, len = mv.len;
+    if (mv.type == 1) { l = a; r = t; fix(a); fix(a + 1); fix(t); fix(t + 1); }
+    else if (len > MAXL) {   // segment exchange (OP_RCN): every pair moves with its second agent
+        l = min(a, t); r = max(a, t) + len - 1;
+        int mid = t < a ? a : a + len;
+        rotate(A + l, A + mid, A + r + 1); A[0] = 0;
+        fix(l); fix(l + r + 1 - mid); fix(r + 1);
+    }
+    else {
+        l = min(a, t); r = max(a, t) + len - 1;
+        // pairs inside the jumped segment only shift by len; pairs inside the block move with it
+        unsigned in[MAXL];
+        for (int k = 1; k < len; k++) in[k] = A[a + k];
+        if (t < a) memmove(A + t + len + 1, A + t + 1, sizeof(unsigned) * (a - t - 1));
+        else if (t > a) memmove(A + a + 1, A + a + len + 1, sizeof(unsigned) * (t - a - 1));
+        for (int k = 1; k < len; k++) A[t + k] = in[k];
+        if (mv.type == 2) for (int k = 1; k < len; k++) fix(t + k);
+        fix(t); fix(t + len);
+        if (t != a) fix(t < a ? a + len : a);
+    }
     s.refresh(l, r);
     s.C += mv.dC; s.G += mv.dG; s.E += mv.dE;
 }
@@ -1783,7 +1833,7 @@ static void buildNeighbours() {
     WKC(0, 8 * N * N);
     NW = (N + 63) / 64;
     SRm.resize((size_t)N * N);
-    for (size_t q = 0; q < (size_t)N * N; q++) SRm[q] = {Sm[q], Rm[q]};
+    for (size_t q = 0; q < (size_t)N * N; q++) SRm[q] = (unsigned)Sm[q] << 10 | (unsigned)Rm[q];
     rPred.assign(N, {}); rSucc.assign(N, {});
     for (int u = 0; u < N; u++) {   // u -> v is implied when another direct successor reaches v
         vector<int> su = succs[u];
@@ -1823,9 +1873,18 @@ static void adaptWeights() {
     for (int k = 0; k < OP_N; k++) { double t = 0.25 * OPW0[k] + 0.75 * tgt[k] / sum; opW[k] = 0.7 * opW[k] + 0.3 * t; z += opW[k]; }
     for (int k = 0; k < OP_N; k++) opW[k] /= z;
 }
+static unsigned char opTab[1024];   // operator for each of 1024 equal slices of [0, 1)
+static void buildOpTab() {
+    double acc = 0; int k = 0;
+    for (int i = 0; i < 1024; i++) {
+        while (k < OP_N - 1 && (i + 0.5) / 1024 >= acc + opW[k]) acc += opW[k++];
+        opTab[i] = (unsigned char)k;
+    }
+}
 static int pickOp() {
     static unsigned cnt = 0;
-    if ((++cnt & 65535) == 0) adaptWeights();
+    if ((++cnt & 65535) == 0) { adaptWeights(); buildOpTab(); }
+    if (!baseRng) return opTab[rng() >> 54];
     double r = urand(), acc = 0;
     for (int k = 0; k < OP_N; k++) { acc += opW[k]; if (r < acc) return k; }
     return OP_N - 1;
@@ -2166,7 +2225,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
         ST.leg[op]++;
         double d = deltaLog(cur.G, mv.dG, mv.dC, mv.dE), da = d - lam * (double)mv.dC;
         if (da < 0) WKC(WK_EXP, 1);
-        bool acc = da >= 0 || (da > -INFINITY && urand() < exp(da / T));
+        // exp(-30) ~ 1e-13: such moves are rejected without a draw
+        bool acc = da >= 0 || (baseRng ? da > -INFINITY && urand() < exp(da / T) : da > -30 * T && urand() < fexp(da / T));
         if (!acc) continue;
         applyMove(cur, mv); ST.acc[op]++;
         if (d > 0) ST.imp[op]++;
@@ -2237,7 +2297,7 @@ static void selfTest(const vector<int>& start) {
         if (propose(s, irand(OP_N), mv)) applyMove(s, mv);
         if (it % 1000 == 0) {
             State f; f.init(s.ord);
-            if (f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.C != s.C || f.G != s.G || f.E != s.E) badState++;
+            if (f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.ar != s.ar || f.C != s.C || f.G != s.G || f.E != s.E) badState++;
         }
     }
     fprintf(stderr, "selftest-fast N=%d checked=%lld (legal %lld) mismatch=%lld range_mismatch=%lld state_mismatch=%lld\n", N, nCmp, nCmpLegal, badCmp, badRange, badState);
@@ -2276,7 +2336,7 @@ static void selfTest(const vector<int>& start) {
         if (propose(s, irand(OP_N), m)) applyMove(s, m);
     }
     B = B0;
-    { State f; f.init(s.ord); if (f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.C != s.C || f.G != s.G || f.E != s.E) badState++; }
+    { State f; f.init(s.ord); if (f.ar != s.ar || f.pos != s.pos || f.PO != s.PO || f.PW != s.PW || f.bR != s.bR || f.bL != s.bL || f.C != s.C || f.G != s.G || f.E != s.E) badState++; }
     fprintf(stderr, "selftest-rcn N=%d cands=%lld missing=%lld false_legal=%lld moves=%lld move_mismatch=%lld state_mismatch=%lld\n", N, rTot, rMiss, rFalse, rMoves, rDelta, badState);
 }
 
@@ -2295,7 +2355,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
     const char* ev;
     string mode = DEFAULT_MODE; if ((ev = getenv("ANNEAL_MODE"))) mode = ev;
     ull seed = 20260; if ((ev = getenv("MERGED_SEED"))) seed = strtoull(ev, nullptr, 10);
-    rng.seed(seed);
+    rng.seed(seed); baseRng = envFlag("AN_BASERNG");
     bool structOK = buildStructure();
     vector<int> edf;
     if (structOK) { vector<char> pl(N, 0); structOK = edfComplete(pl, 0, &edf); }
@@ -2314,7 +2374,7 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
         Hest = max(1.0, (double)Qsum + sAvg * (N - 1));
     }
     buildNeighbours();
-    reconInit();
+    reconInit(); buildOpTab();
     if (envFlag("ANNEAL_SELFTEST")) selfTest(edf);
     vector<vector<int>> seeds; seeds.push_back(edf);
     for (auto& o : extraSeeds) seeds.push_back(o);
