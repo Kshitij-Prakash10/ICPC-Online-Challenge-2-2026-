@@ -1,0 +1,6 @@
+#!/bin/bash
+# fullgate.sh TAG : gates.sh + sanitizer self-tests + sanitized front end + quick suite, all on core 0
+t=$1; cd /tmp/claude-0/s/497404932109/scratchpad/icpc910/lead; bash gates.sh $PWD/$t $PWD/${t}_san $t
+diff <(grep -v "valid: yes" gates/comb2/deadline.txt | sed 's/wall=[^ ]*//') <(grep -v "valid: yes" gates/$t/deadline.txt| sed 's/wall=[^ ]*//') >/dev/null && echo "deadline: same invalid set as earlier builds" || { echo "deadline differs"; grep -v "valid: yes" gates/$t/deadline.txt; }
+for i in unlockhard_n200_s1_ut stress_rand_n200_s7_it gain-n160-s322004 stmt_cost-n300-s2 cost-n160-s321004 mixed-n160-s324004; do f=$(awk -F'\t' -v i=$i '$1==i{print $6}' ../manifest.tsv); echo "$i $(ANNEAL_SELFTEST=1 MERGED_TL=1.5 taskset -c 0 ./${t}_san < $f 2>&1 >/dev/null | grep -aoiE "(delta_mismatch|false_illegal|[ _]mismatch|missing|false_legal|move_mismatch|state_mismatch)=[0-9]+|runtime error|Sanitizer" | sort | uniq -c | awk '{print $2"x"$1}' | tr '\n' ' ')"; done
+for i in unlockhard_n200_s2_ut tester_rand_n500_s1_ut costhard_n200_s1_ut; do echo "san front end $i $(MERGED_SEED=1 taskset -c 0 ./${t}_san < /tmp/af/corpus/ut/$i.in 2>&1 >/dev/null | grep -aciE "runtime error|Sanitizer") reports"; done

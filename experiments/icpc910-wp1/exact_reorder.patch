@@ -1,0 +1,358 @@
+diff --git a/solver-merged/main.cpp b/solver-merged/main.cpp
+index 511eb3a..b7906d7 100644
+--- a/solver-merged/main.cpp
++++ b/solver-merged/main.cpp
+@@ -1895,6 +1895,240 @@ static int descend(State& s, double tEnd, int stallLimit) {
+     return nimp;
+ }
+ 
++// ---------------------------------------------------------------- exact partial reordering
++// K <= RK units are chosen: unit t is the segment [a[t], a[t] + len[t]) of the order, either all
++// of length 1 (holes, anywhere) or contiguous (one window; inner orders kept). All other agents
++// keep their slots. The units are re-placed optimally for the true score by a DP over
++// (placed set, last unit), slots filled left to right; a unit starts at a[t] (holes) or at
++// a[0] + length of the units already placed (window).
++//  * cost: unit y in slot t pays W_y * (O of the fixed agents before the slot) + O_y * (W of the
++//    fixed agents after it); of two units the later one pays W * (O of the earlier), i.e.
++//    W_y * O(placed set). Fixed-fixed cost is constant.
++//  * gain/risk: fixed neighbours of a slot are unary terms; consecutive slots give a pair term
++//    on (last unit, y); no other adjacency changes.
++//  * legality: per unit, the start range from its members' windows and the reduced precedence
++//    edges to fixed agents; precedence between units through the placed-set mask.
++// Labels are partial sums (c, g, w = -c/B - 0.002 e/1000). Later terms depend only on the
++// state and add non-negative cost, so a label is dropped when another has c <=, g >= and w >=
++// (c only matters when some completion could exceed the budget). As log1p(dG/H) <= dG/H,
++// (g - g0)/H + (w - w0) plus an optimistic value of the remaining slots bounds every
++// completion; labels with a bound <= 0 cannot improve and are dropped (not when Q + G = 0).
++// The surviving labels contain the exact optimum unless a state overflows RK_CAP labels (then
++// the best RK_CAP by the tangent g/H + w are kept). Applied only if strictly better, C <= B.
++static const int RK = 10, RK_CAP = 64;
++struct RLab { ll c; int g, e; double w; int par, job; };
++static vector<RLab> rkPool, rkCand;
++static vector<int> rkSel;
++static ll rkCalls = 0, rkWins = 0, rkCap = 0;
++static bool exactReorder(State& s, const int* a, const int* len, int K) {
++    if (K < 2 || K > RK || a[K - 1] + len[K - 1] > N) return false;
++    rkCalls++;
++    const int* o = s.ord.data();
++    const int F = 1 << K, KS = K + 1;
++    int fA[RK], lA[RK], sL[RK], sR[RK], pm[RK], g1[RK][RK], e1[RK][RK];
++    static int Ls[1 << RK], stOff[(1 << RK) * (RK + 1)], stCnt[(1 << RK) * (RK + 1)], seen[1 << RK], Lc[1 << RK], Ln[1 << RK];
++    static ll Om[1 << RK], Wm[1 << RK]; static int stamp = 0;
++    ll Ou[RK], Wu[RK], Ob[RK], Wa[RK], cf[RK][RK], os = 0, ws = 0, c0 = 0, g0 = 0, e0 = 0;
++    bool seg = false, adj[RK + 1];
++    if ((int)rkSel.size() != N) rkSel.assign(N, -1);
++    for (int y = 0; y < K; y++) { seg |= len[y] > 1; for (int k = 0; k < len[y]; k++) rkSel[o[a[y] + k]] = y; }
++    for (int y = 0; y < K; y++) {
++        fA[y] = o[a[y]]; lA[y] = o[a[y] + len[y] - 1]; Ou[y] = Wu[y] = pm[y] = sL[y] = 0; sR[y] = N;
++        for (int k = 0; k < len[y]; k++) {
++            int x = o[a[y] + k];
++            Ou[y] += O[x]; Wu[y] += W[x];
++            sL[y] = max(sL[y], lo0[x] - 1 - k); sR[y] = min(sR[y], hi0[x] - 1 - k);
++            for (int p : rPred[x]) { int z = rkSel[p]; if (z < 0) sL[y] = max(sL[y], s.pos[p] + 1 - k); else if (z != y) pm[y] |= 1 << z; }
++            for (int q : rSucc[x]) if (rkSel[q] < 0) sR[y] = min(sR[y], s.pos[q] - 1 - k);
++        }
++        Ob[y] = s.PO[a[y]] - os; os += Ou[y];
++    }
++    for (int y = 0; y < K; y++) for (int k = 0; k < len[y]; k++) rkSel[o[a[y] + k]] = -1;
++    for (int t = K - 1; t >= 0; t--) { Wa[t] = s.PW[N] - s.PW[a[t] + len[t]] - ws; ws += Wu[t]; }
++    for (int t = 0; t <= K; t++) adj[t] = t > 0 && t < K && a[t] == a[t - 1] + len[t - 1];
++    for (int t = 1; t < K; t++) if (seg && !adj[t]) return false;
++    for (int y = 0; y < K; y++) for (int t = 0; t < K; t++) {
++        cf[y][t] = Wu[y] * Ob[t] + Ou[y] * Wa[t];
++        int fl = a[t] > 0 && !adj[t] ? o[a[t] - 1] : -1, fr = a[t] + len[t] < N && !adj[t + 1] ? o[a[t] + len[t]] : -1;
++        g1[y][t] = Sv(fl, fA[y]) + Sv(lA[y], fr); e1[y][t] = Rv(fl, fA[y]) + Rv(lA[y], fr);
++    }
++    Om[0] = Wm[0] = Ls[0] = 0;
++    for (int m = 1; m < F; m++) { int y = __builtin_ctz(m); Om[m] = Om[m & (m - 1)] + Ou[y]; Wm[m] = Wm[m & (m - 1)] + Wu[y]; Ls[m] = Ls[m & (m - 1)] + len[y]; }
++    ll maxC = os * ws;
++    const double H0 = max<double>(1.0, (double)(Qsum + s.G));
++    double SB[RK + 1]; ll LC[RK + 1]; SB[K] = 0; LC[K] = 0;
++    for (int t = K - 1; t >= 0; t--) {   // current order; optimistic value and cost of slots t..
++        c0 += cf[t][t] + Wu[t] * Om[(1 << t) - 1]; g0 += g1[t][t]; e0 += e1[t][t];
++        if (adj[t]) { g0 += Sv(lA[t - 1], fA[t]); e0 += Rv(lA[t - 1], fA[t]); }
++        double bv = -1e300; ll mx = 0, mn = LLONG_MAX;
++        for (int y = 0; y < K; y++) {
++            int pg = 0, pe = 0;
++            if (adj[t]) { pg = INT_MIN; pe = INT_MAX; for (int z = 0; z < K; z++) if (z != y) pg = max(pg, Sv(lA[z], fA[y])), pe = min(pe, Rv(lA[z], fA[y])); }
++            bv = max(bv, (g1[y][t] + pg) / H0 - (double)cf[y][t] / (double)B - 2e-6 * (e1[y][t] + pe));
++            mx = max(mx, cf[y][t]); mn = min(mn, cf[y][t]);
++        }
++        if (seg) mx = cf[t][t];   // a window: the sum of these terms is the same for every order
++        SB[t] = SB[t + 1] + bv; LC[t] = LC[t + 1] + mn; maxC += mx;
++    }
++    const ll cBud = B - (s.C - c0);
++    const bool bind = maxC > cBud, prune = Qsum + s.G > 0;
++    const double w0 = -(double)c0 / (double)B - 2e-6 * e0;
++    if (++stamp > 1 << 30) { stamp = 1; memset(seen, 0, sizeof seen); }
++    const int st0 = stamp;   // seen[m] >= st0: mask m is live in this call
++    rkPool.assign(1, {0, 0, 0, 0.0, -1, -1});
++    stOff[K] = 0; stCnt[K] = 1; seen[0] = st0;
++    int nc = 1, nn; Lc[0] = 0;
++    ll work = 0;
++    for (int t = 0; t < K; t++) {   // fill slot t: layer t -> t + 1
++        const int lay = ++stamp; nn = 0;
++        for (int i = 0; i < nc; i++) for (int y = 0; y < K; y++) {
++            int m2 = Lc[i] | 1 << y;
++            if (m2 != Lc[i] && seen[m2] != lay) seen[m2] = lay, Ln[nn++] = m2;
++        }
++        int alive = 0;
++        for (int i = 0; i < nn; i++) {
++            const int m2 = Ln[i], pn = seg ? a[0] + Ls[m2] : t + 1 < K ? a[t + 1] : N;
++            bool dead = false;   // an unplaced unit that cannot start at the next slot or later
++            for (int y = 0; y < K; y++) dead |= !(m2 >> y & 1) && sR[y] < pn;
++            if (dead) { seen[m2] = 0; continue; }
++            const ll futC = Om[m2] * (ws - Wm[m2]), cBudT = cBud - futC - LC[t + 1];
++            const double futB = SB[t + 1] - (double)futC / (double)B - w0 - g0 / H0;
++            bool any = false;
++            for (int ky = adj[t + 1] ? 0 : K; ky <= K; ky++) {   // target key: last unit (keyed layer) or any
++                if (adj[t + 1] && (ky == K || !(m2 >> ky & 1))) continue;
++                for (int y = ky < K ? ky : 0; y < (ky < K ? ky + 1 : K); y++) {
++                    int m = m2 ^ (1 << y), p = seg ? a[0] + Ls[m] : a[t];
++                    if (!(m2 >> y & 1) || (pm[y] & ~m) || p < sL[y] || p > sR[y] || seen[m] < st0 || seen[m] == lay) continue;
++                    ll addC = cf[y][t] + Wu[y] * Om[m];
++                    for (int last = adj[t] ? 0 : K; last <= K; last++) {
++                        if (adj[t] && (last == K || !(m >> last & 1))) continue;
++                        int si = m * KS + last;
++                        if (stCnt[si] <= 0) continue;
++                        int pg = g1[y][t], pe = e1[y][t];
++                        if (adj[t]) pg += Sv(lA[last], fA[y]), pe += Rv(lA[last], fA[y]);
++                        work += stCnt[si];
++                        for (int q = stOff[si]; q < stOff[si] + stCnt[si]; q++) {
++                            const RLab& L = rkPool[q];
++                            ll c = L.c + addC;
++                            if (bind && c > cBudT) continue;
++                            int g = L.g + pg, e = L.e + pe;
++                            double w = -(double)c / (double)B - 2e-6 * e;
++                            if (prune && g / H0 + w + futB <= 1e-12) continue;
++                            rkCand.push_back({c, g, e, w, q, y});
++                        }
++                    }
++                }
++                {   // store the non-dominated labels of state (m2, ky)
++                    int si = m2 * KS + ky;
++                    size_t b0 = rkPool.size();
++                    if (!rkCand.empty()) {
++                        if (!bind) {
++                            sort(rkCand.begin(), rkCand.end(), [](const RLab& x, const RLab& z) { return x.g != z.g ? x.g > z.g : x.w > z.w; });
++                            double bw = -1e300;
++                            for (auto& l : rkCand) if (l.w > bw) bw = l.w, rkPool.push_back(l);
++                        } else {
++                            sort(rkCand.begin(), rkCand.end(), [](const RLab& x, const RLab& z) { return x.c != z.c ? x.c < z.c : x.g != z.g ? x.g > z.g : x.w > z.w; });
++                            for (auto& l : rkCand) {
++                                bool dom = false;
++                                for (size_t q = b0; q < rkPool.size() && !dom; q++) dom = rkPool[q].g >= l.g && rkPool[q].w >= l.w;
++                                if (!dom) rkPool.push_back(l);
++                            }
++                        }
++                        if (rkPool.size() - b0 > (size_t)RK_CAP) {
++                            rkCap++;
++                            sort(rkPool.begin() + b0, rkPool.end(), [&](const RLab& x, const RLab& z) { return x.g / H0 + x.w > z.g / H0 + z.w; });
++                            rkPool.resize(b0 + RK_CAP);
++                        }
++                        rkCand.clear();
++                    }
++                    stOff[si] = (int)b0; stCnt[si] = (int)(rkPool.size() - b0); any |= stCnt[si] > 0;
++                }
++            }
++            if (any) Lc[alive++] = m2;
++            else seen[m2] = 0;
++        }
++        nc = alive;
++        if (work > 4000000 || !nc) return false;
++    }
++    WKC(WK_DP_LIVE, work + nc * K);
++    int fi = (F - 1) * KS + K, best = -1;
++    double bd = 1e-12; ll bC = 0, bG = 0, bE = 0;
++    for (int q = stOff[fi]; q < stOff[fi] + stCnt[fi]; q++) {
++        const RLab& L = rkPool[q];
++        ll dC = L.c - c0, dG = L.g - g0, dE = L.e - e0;
++        double d = s.C + dC > B ? 0 : deltaLog(s.G, dG, dC, dE);
++        if (d > bd) bd = d, best = q, bC = dC, bG = dG, bE = dE;
++    }
++    if (best < 0) return false;
++    int seq[RK], l = a[0], r = a[K - 1] + len[K - 1] - 1;
++    for (int t = K - 1, q = best; t >= 0; t--) seq[t] = rkPool[q].job, q = rkPool[q].par;
++    vector<int> nw;
++    for (int t = 0; t < K; t++) for (int k = 0; k < len[seq[t]]; k++) nw.push_back(o[a[seq[t]] + k]);
++    for (int t = 0, i = 0; t < K; t++) for (int k = 0; k < len[t]; k++) s.ord[a[t] + k] = nw[i++];
++    s.refresh(l, r);
++    s.C += bC; s.G += bG; s.E += bE;
++    rkWins++;
++    return true;
++}
++// Hole sets: (0) K positions scattered over a window of K..3K slots; (1) the sites of an
++// attractive arc x -> y from the neighbour lists (around x and around y), so the DP can join
++// them while it re-seats the displaced agents; (2) 2-3 short sites within 40 slots of each other.
++// Agents whose (tightened) window is a single slot are never selected.
++static int rkMode = -1;   // < 0: random mode
++static int pickHoles(const State& s, int* h) {
++    int K = 0, mode = rkMode >= 0 ? rkMode : irand(3);
++    auto add = [&](int p) {
++        if (p < 0 || p >= N || K >= RK) return;
++        int x = s.ord[p];
++        if (lo[x] == hi[x]) return;
++        for (int q = 0; q < K; q++) if (h[q] == p) return;
++        h[K++] = p;
++    };
++    if (mode == 0) {
++        int want = 6 + irand(RK - 5), D = want + irand(2 * want + 1), c = irand(N);
++        int l = max(0, min(N - D, c - D / 2)), r = min(N, l + D);
++        for (int tries = 0; tries < 4 * want && K < want; tries++) add(l + irand(r - l));
++    } else if (mode == 1) {
++        int x = irand(N), y;
++        if (urand() < 0.5) { if (nbSucc[x].empty()) return 0; y = nbSucc[x][irand(nbSucc[x].size())]; }
++        else { if (nbPred[x].empty()) return 0; y = nbPred[x][irand(nbPred[x].size())]; swap(x, y); }
++        int px = s.pos[x], py = s.pos[y];
++        for (int d = -1; d <= 2; d++) add(px + d);
++        for (int d = -2; d <= 1; d++) add(py + d);
++        while (K < RK && urand() < 0.5) add(min(px, py) + irand(abs(px - py) + 1));
++    } else {
++        int ns = 2 + irand(2), c = irand(N);
++        for (int q = 0; q < ns; q++) {
++            int cc = q == 0 ? c : c + (irand(2) ? 1 : -1) * (1 + irand(40)), len = 2 + irand(3);
++            for (int d = 0; d < len; d++) add(cc + d);
++        }
++    }
++    sort(h, h + K);
++    return K;
++}
++static const int ONES[RK] = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
++static int rkSegMax = 6;
++static bool randomSegReorder(State& s) {
++    int K = 4 + irand(RK - 3), len[RK], a[RK], tot = 0;
++    for (int t = 0; t < K; t++) { len[t] = 1 + irand(rkSegMax); tot += len[t]; }
++    if (tot > N) return false;
++    a[0] = irand(N - tot + 1);
++    for (int t = 1; t < K; t++) a[t] = a[t - 1] + len[t - 1];
++    return exactReorder(s, a, len, K);
++}
++static double rkSegP = 0.5;
++static int reorderPhase(State& s, double tEnd, ll maxCalls) {
++    int h[RK], imp = 0;
++    for (ll it = 0; it < maxCalls; it++) {
++        if ((it & 3) == 0 && elapsed() > tEnd) break;
++        if (urand() < rkSegP) { rkSegMax = 3 + irand(6); imp += randomSegReorder(s); continue; }
++        int K = pickHoles(s, h);
++        if (exactReorder(s, h, ONES, K)) imp++;
++    }
++    return imp;
++}
++static int rkUse = 0; static double rkF = 0.04, rkFr0 = 0.5, rkR = 0.1;
++
+ static int pdKickMin = 2, pdKickMax = 6, pdStallMul = 30;
+ static void runPD(State cur, double tEnd) {
+     int stallLimit = max(2000, pdStallMul * N);
+@@ -1942,6 +2176,8 @@ static void runSA(State cur, double tEnd, double t1frac) {
+     if (!(m > 0)) { saFallback = 1; runPD(cur, tEnd); return; }
+     T0g = m / log(2.0); T1g = T0g * t1frac;
+     double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
++    const double tSA = tEnd - ((rkUse & 2) ? rkR : 0.0); double rkTime = 0;
++    const double tEndIn = tEnd; tEnd = tSA;
+     bool probe = !envFlag("ANNEAL_NODRIFT");
+     Key kcur = keyOf(cur.G, cur.C, cur.E);
+     promote(cur);
+@@ -1957,6 +2193,12 @@ static void runSA(State cur, double tEnd, double t1frac) {
+                 } else if (fr >= 0.5 * DRIFT_FP) { dSum += (double)(cur.C - c0) / (double)B; dN++; }
+             }
+             lam = driftOn == 1 && fr < DRIFT_END ? (DRIFT_M0 - 1) * (1 - fr / DRIFT_END) / (double)B : 0.0;
++            if ((rkUse & 1) && fr > rkFr0 && rkTime < rkF * (now - t0 - rkFr0 * (tEnd - t0))) {
++                reorderPhase(cur, now + 0.002, 1LL << 40);
++                rkTime += elapsed() - now;
++                kcur = keyOf(cur.G, cur.C, cur.E);
++                if (better(kcur, bestKey)) promote(cur);
++            }
+         }
+         int op = pickOp(); Mv mv; ST.att[op]++;
+         if (!propose(cur, op, mv) || !movFeasible(cur, mv)) continue;
+@@ -1974,9 +2216,11 @@ static void runSA(State cur, double tEnd, double t1frac) {
+     }
+     if (envFlag("MERGED_LOG")) fprintf(stderr, "ANNEAL drift D=%.4f on=%d\n", driftD, driftOn);
+     // short final descent from the incumbent (same for both modes would be redundant for PD)
++    tEnd = tEndIn;
+     State b; b.init(bestOrd);
+     descend(b, tEnd + 0.05, max(2000, 30 * N));
+     promote(b);
++    if (rkUse & 2) { reorderPhase(b, tEnd, 1LL << 40); descend(b, tEnd + 0.05, max(2000, 30 * N)); promote(b); }
+ }
+ 
+ // ---------------------------------------------------------------- self test
+@@ -2038,6 +2282,66 @@ static void selfTest(const vector<int>& start) {
+         }
+     }
+     fprintf(stderr, "selftest-fast N=%d checked=%lld (legal %lld) mismatch=%lld range_mismatch=%lld state_mismatch=%lld\n", N, nCmp, nCmpLegal, badCmp, badRange, badState);
++    // exact reorder: DP optimum against all permutations of the selected agents (K <= 7), the
++    // applied order against the full evaluator, the incremental state against a fresh one
++    ll rkT = 0, rkImp = 0, rkBadOpt = 0, rkBadSt = 0, rkApprox = 0;
++    for (int it = 0; it < 2500 && N >= 3; it++) {
++        int h[RK], K = pickHoles(s, h), km = it % 10 == 0 ? 7 : 2 + irand(5);
++        for (int q = 0; q < K; q++) swap(h[q], h[q + irand(K - q)]);
++        K = min(K, km); sort(h, h + K);
++        if (K < 2) continue;
++        vector<int> A(K), pr(K); for (int t = 0; t < K; t++) A[t] = s.ord[h[t]], pr[t] = t;
++        double bf = 1e-12;
++        do {
++            vector<int> o2 = s.ord; for (int t = 0; t < K; t++) o2[h[t]] = A[pr[t]];
++            Eval e = evaluate(o2);
++            if (e.structOk && e.cost <= B) bf = max(bf, deltaLog(s.G, e.G - s.G, e.cost - s.C, e.E - s.E));
++        } while (next_permutation(pr.begin(), pr.end()));
++        State s3 = s; ll cap0 = rkCap;
++        bool ok = exactReorder(s3, h, ONES, K);
++        double got = ok ? deltaLog(s.G, s3.G - s.G, s3.C - s.C, s3.E - s.E) : 1e-12;
++        rkT++; rkImp += ok;
++        if (rkCap != cap0) rkApprox++;
++        else if (fabs(got - bf) > 1e-9 * max(1.0, fabs(bf))) { if (rkBadOpt < 5) fprintf(stderr, "REORDER-OPT K=%d dp=%.12g brute=%.12g\n", K, got, bf); rkBadOpt++; }
++        if (ok) {
++            State f; f.init(s3.ord); Eval e = evaluate(s3.ord);
++            if (!e.structOk || e.cost > B || f.pos != s3.pos || f.PO != s3.PO || f.PW != s3.PW || f.bR != s3.bR || f.bL != s3.bL || f.C != s3.C || f.G != s3.G || f.E != s3.E) rkBadSt++;
++            if (urand() < 0.5) s = s3;
++        }
++        Mv mv;   // keep the walk near the budget so that the budget-bound DP is exercised
++        if (propose(s, irand(OP_N), mv) && (s.C + mv.dC <= B || mv.dC < 0)) applyMove(s, mv);
++    }
++    fprintf(stderr, "selftest-reorder N=%d C/B=%.3f tested=%lld improved=%lld opt_mismatch=%lld state_mismatch=%lld capped=%lld\n", N, (double)s.C / (double)B, rkT, rkImp, rkBadOpt, rkBadSt, rkApprox);
++    rkT = rkImp = rkBadOpt = rkBadSt = rkApprox = 0;
++    for (int it = 0; it < 2500 && N >= 3; it++) {   // segment reordering against all segment orders
++        int K = 2 + irand(5), len[RK], tot = 0;
++        for (int t = 0; t < K; t++) { len[t] = 1 + irand(4); tot += len[t]; }
++        if (tot > N) continue;
++        int l = irand(N - tot + 1);
++        vector<int> pr(K); iota(pr.begin(), pr.end(), 0);
++        double bf = 1e-12;
++        do {
++            vector<int> o2 = s.ord; int p = l;
++            for (int t = 0; t < K; t++) { int a0 = l; for (int z = 0; z < pr[t]; z++) a0 += len[z]; for (int k = 0; k < len[pr[t]]; k++) o2[p++] = s.ord[a0 + k]; }
++            Eval e = evaluate(o2);
++            if (e.structOk && e.cost <= B) bf = max(bf, deltaLog(s.G, e.G - s.G, e.cost - s.C, e.E - s.E));
++        } while (next_permutation(pr.begin(), pr.end()));
++        State s3 = s; ll cap0 = rkCap; int a[RK]; a[0] = l;
++        for (int t = 1; t < K; t++) a[t] = a[t - 1] + len[t - 1];
++        bool ok = exactReorder(s3, a, len, K);
++        double got = ok ? deltaLog(s.G, s3.G - s.G, s3.C - s.C, s3.E - s.E) : 1e-12;
++        rkT++; rkImp += ok;
++        if (rkCap != cap0) rkApprox++;
++        else if (fabs(got - bf) > 1e-9 * max(1.0, fabs(bf))) { if (rkBadOpt < 5) fprintf(stderr, "SEGREORDER-OPT K=%d dp=%.12g brute=%.12g\n", K, got, bf); rkBadOpt++; }
++        if (ok) {
++            State f; f.init(s3.ord); Eval e = evaluate(s3.ord);
++            if (!e.structOk || e.cost > B || f.pos != s3.pos || f.PO != s3.PO || f.PW != s3.PW || f.bR != s3.bR || f.bL != s3.bL || f.C != s3.C || f.G != s3.G || f.E != s3.E) rkBadSt++;
++            if (urand() < 0.5) s = s3;
++        }
++        Mv mv;
++        if (propose(s, irand(OP_N), mv) && (s.C + mv.dC <= B || mv.dC < 0)) applyMove(s, mv);
++    }
++    fprintf(stderr, "selftest-segreorder N=%d C/B=%.3f tested=%lld improved=%lld opt_mismatch=%lld state_mismatch=%lld capped=%lld\n", N, (double)s.C / (double)B, rkT, rkImp, rkBadOpt, rkBadSt, rkApprox);
+ }
+ 
+ // ---------------------------------------------------------------- main
+@@ -2055,6 +2359,11 @@ static AnResult run(double TL, const vector<vector<int>>& extraSeeds) {
+     const char* ev;
+     string mode = DEFAULT_MODE; if ((ev = getenv("ANNEAL_MODE"))) mode = ev;
+     ull seed = 20260; if ((ev = getenv("MERGED_SEED"))) seed = strtoull(ev, nullptr, 10);
++    if ((ev = getenv("AN_RK"))) rkUse = atoi(ev);
++    if ((ev = getenv("AN_RK_F"))) rkF = atof(ev);
++    if ((ev = getenv("AN_RK_FR0"))) rkFr0 = atof(ev);
++    if ((ev = getenv("AN_RK_R"))) rkR = atof(ev);
++    if ((ev = getenv("AN_RK_SEGP"))) rkSegP = atof(ev);
+     rng.seed(seed);
+     bool structOK = buildStructure();
+     vector<int> edf;
