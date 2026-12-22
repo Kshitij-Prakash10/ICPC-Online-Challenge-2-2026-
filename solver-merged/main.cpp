@@ -2383,6 +2383,16 @@ static void chainPolish(double end) {
         }
     }
 }
+// Acceptance-driven cooling. A 4.4 s run keeps up with a 120 s run while more than about 12 % of the
+// proposals are accepted and finds almost nothing once fewer than about 0.1 % are, but the
+// temperatures of these two points differ by a factor of up to 10 between inputs. So after the drift
+// probe T falls only as far as needed for the measured acceptance to follow a log-linear path in
+// time from acHi (or the acceptance measured there, if lower) to acLo; the last acQ of the time is a
+// geometric quench. T never rises. The measure is accepted moves per proposal, as the geometric mean
+// over all moves and over moves that change the gain: with sparse gains most moves do not, and stay
+// accepted long after the gain has frozen. AN_ACC=0 restores the fixed geometric schedule;
+// AN_ACC=<hi>/<lo>/<q> is a test knob.
+static double acHi = 0.12, acLo = 0.001, acQ = 0.06; static bool acOn = true;
 static void runSA(State cur, double tEnd, double t1frac) {
     const double tAll = tEnd;
     if (const char* e = getenv("AN_CHAIN")) chainFr = atof(e);
@@ -2405,6 +2415,10 @@ static void runSA(State cur, double tEnd, double t1frac) {
     double t0 = elapsed(), T = T0g, lam = 0, dSum = 0; ll dN = 0; const ll c0 = cur.C;
     bool probe = !envFlag("ANNEAL_NODRIFT"), rf = false;
     double fSum = 0; ll fN = 0; vector<double> fM;   // mean objective of the walk per 2 % of the time
+    if (const char* e = getenv("AN_ACC")) acOn = sscanf(e, "%lf/%lf/%lf", &acHi, &acLo, &acQ) == 3;
+    ll nA = 0, nG = 0, p0 = 0; bool useG = true;   // accepted moves, those with dG != 0, proposals at the window start
+    const double lt1 = log(t1frac); double wt = 0, lt = 0, la0 = 1, tq = 0, ltq = 0;   // lt = ln(T / T0g)
+    const bool acRf = envFlag("AN_ACRF");   // cool by acceptance also where the refinement follows
     promote(cur);
     const double iB = 1.0 / (double)B; double iH = Qsum + cur.G > 0 ? 1.0 / (double)(Qsum + cur.G) : 1e300, iHb = 0;
     ll Hb = 0, Cb = 0, Eb = 0;
@@ -2415,13 +2429,30 @@ static void runSA(State cur, double tEnd, double t1frac) {
             double now = elapsed();
             if (now > tEnd) break;
             double fr = (now - t0) / max(1e-9, tEnd - t0);
-            T = T0g * pow(T1g / T0g, fr);
             if (rf) {   // frozen when the mean stops rising
                 fSum += keyOf(cur.G, cur.C, cur.E).v; fN++;
                 if (fr * 50 >= (double)fM.size() + 1) {
                     fM.push_back(fSum / (double)fN); fSum = 0; fN = 0; size_t k = fM.size();
                     if (k > 16 && fM[k - 1] + fM[k - 2] - fM[k - 5] - fM[k - 6] < 0.016) { refine(tEnd, T); break; }
                 }
+            }
+            if (!acOn || fr < DRIFT_FP || (rf && !acRf)) {
+                T = T0g * pow(T1g / T0g, fr);
+                if (fr < 0.5 * DRIFT_FP) nA = nG = 0, p0 = ITER;
+            } else {
+                if (fr >= 1 - acQ) {   // quench
+                    if (tq == 0) tq = fr, ltq = lt;
+                    lt = ltq + min(0.0, lt1 - ltq) * (fr - tq) / (1 - tq);
+                } else if (fr >= wt + 0.0025 && (nA >= 30 || fr >= wt + 0.02)) {
+                    if (la0 > 0) useG = nG >= 30;
+                    double la = 0.5 * log((nA + 0.5) * ((useG ? nG : nA) + 0.5)) - log(ITER - p0 + 1.0);
+                    if (la0 > 0) la0 = min(la, log(acHi)), lt = DRIFT_FP * lt1;
+                    double tgt = la0 + (min(log(acLo), la0 - 4) - la0) * (fr - DRIFT_FP) / (1 - acQ - DRIFT_FP);
+                    lt = max(1.5 * lt1, lt - min(0.15, max(0.0, 0.5 * (la - tgt))));
+                    nA = nG = 0; p0 = ITER; wt = fr;
+                }
+                T = T0g * exp(lt);
+                fr = max(DRIFT_FP, lt / lt1);   // the drift weight below follows the temperature
             }
             if (probe) {
                 if (fr >= DRIFT_FP) {
@@ -2443,6 +2474,7 @@ static void runSA(State cur, double tEnd, double t1frac) {
         up += lam * (double)mv.dC;
         bool imp = up > 0 && ((x > -0.5 && up - x * x > 0) || deltaLog(cur.G, mv.dG, mv.dC, mv.dE) > 0);
         applyMove(cur, mv); ST.acc[op]++;
+        nA++, nG += mv.dG != 0;
         ll H = Qsum + cur.G; iH = H > 0 ? 1.0 / (double)H : 1e300;
         if (imp) {
             ST.imp[op]++;
